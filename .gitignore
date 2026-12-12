@@ -1,0 +1,6 @@
+.env
+work/
+outbox/
+__pycache__/
+.venv/
+openmontage/

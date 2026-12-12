@@ -1,0 +1,7 @@
+{
+  "env_file": "../Automated Youtube Shorts/.env",
+  "composer": "../OpenMontage/remotion-composer",
+  "mflux": "../OpenMontage/.venv-img/bin/mflux-generate-z-image-turbo",
+  "voice": "Algieba",
+  "music": "Immersed"
+}

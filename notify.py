@@ -1,0 +1,27 @@
+"""Sends the newest finished video to your own Telegram chat for review, if a bot is configured."""
+from config import ROOT, env
+from web import post_form
+
+
+def main():
+    token, chat = env("TELEGRAM_BOT_TOKEN", ""), env("TELEGRAM_REVIEW_CHAT_ID", "")
+    # Review copies go to a private chat only: a user's own chat ID is a positive number.
+    if chat and not chat.isdigit():
+        raise SystemExit("TELEGRAM_REVIEW_CHAT_ID must be your private chat ID, not a channel or group.")
+    boxes = sorted((ROOT / "outbox").glob("*/video.mp4"), key=lambda p: p.stat().st_mtime)
+    if not (token and chat and boxes):
+        print("Telegram not configured or nothing to send.")
+        return
+    box = boxes[-1].parent
+    warning = "" if "no problems reported" in (box / "review.txt").read_text() else "FACT CHECK FLAGGED. "
+    api = f"https://api.telegram.org/bot{token}"
+    title = (box / "title.txt").read_text().strip()
+    post_form(f"{api}/sendVideo", {"chat_id": chat, "caption": f"{warning}Review before publishing: {title}"[:1000]},
+              {"video": box / "video.mp4"})
+    for name in ("description.txt", "review.txt"):
+        post_form(f"{api}/sendDocument", {"chat_id": chat}, {"document": box / name})
+    print("Sent to Telegram:", title)
+
+
+if __name__ == "__main__":
+    main()

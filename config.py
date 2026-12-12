@@ -1,0 +1,28 @@
+"""Settings from config.json; relative paths are relative to this folder."""
+import json, os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+_raw = json.loads((ROOT / "config.json").read_text())
+
+
+def path(key):
+    return Path(os.environ.get(key.upper() + "_DIR") or ROOT / _raw[key]).resolve()
+
+
+ENV_FILE, COMPOSER, MFLUX = path("env_file"), path("composer"), path("mflux")
+VOICE, MUSIC = _raw["voice"], _raw["music"]
+
+
+def env(name, default=None):
+    """A value from the environment (GitHub secrets) or the env file. Never printed."""
+    if os.environ.get(name):
+        return os.environ[name]
+    if ENV_FILE.exists():
+        for line in ENV_FILE.read_text().splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() == name:
+                return value.strip().strip("\"'")
+    if default is None:
+        raise SystemExit(f"{name} not found in {ENV_FILE}")
+    return default
