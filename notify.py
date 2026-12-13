@@ -4,7 +4,8 @@ from web import post_form
 
 
 def main():
-    token, chat = env("TELEGRAM_BOT_TOKEN", ""), env("TELEGRAM_REVIEW_CHAT_ID", "")
+    token = env("STORY_BOT_TOKEN", "") or env("TELEGRAM_BOT_TOKEN", "")
+    chat = env("TELEGRAM_REVIEW_CHAT_ID", "")
     # Review copies go to a private chat only: a user's own chat ID is a positive number.
     if chat and not chat.isdigit():
         raise SystemExit("TELEGRAM_REVIEW_CHAT_ID must be your private chat ID, not a channel or group.")
