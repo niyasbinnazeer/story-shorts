@@ -2,7 +2,8 @@ name: Daily story video
 
 on:
   schedule:
-    - cron: "15 4 * * *"   # 09:45 India time, after the deals run that shares the Gemini key
+    - cron: "15 4 * * *"    # 09:45 India time, after the deals run that shares the Gemini key
+    - cron: "15 11 * * *"   # 16:45 India time, between the deals runs
   workflow_dispatch:
 
 permissions:
@@ -54,6 +55,16 @@ jobs:
           git pull --rebase && git push
       - name: Send the video to Telegram
         run: python notify.py
+      - name: Add more topics when they run low
+        if: ${{ !cancelled() }}
+        run: |
+          python refill.py
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add topics.txt
+          git diff --cached --quiet && exit 0
+          git commit -m "Add story topics"
+          git pull --rebase && git push
       - name: Say that something failed
         if: failure()
         run: python notify.py failed "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
