@@ -47,19 +47,24 @@ def main():
     scenes = story["scenes"]
 
     raw_voice = work / "narration_raw.wav"
-    if not raw_voice.exists():
-        step("narrating")
-        speak(" ".join(s["text"] for s in scenes), VOICE, raw_voice)
     voice = public / "narration.wav"
-    media.ffmpeg("-i", raw_voice, "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", voice)
-    with wave.open(str(voice)) as w:
-        total = w.getnframes() / w.getframerate()
-
-    step("timing captions")
-    captions, cuts, matched, heard_differently = media.captions_and_cuts(scenes, media.transcribe(voice), total, slug)
-    if matched < 0.97:
-        raw_voice.rename(work / "narration_rejected.wav")
-        raise SystemExit(f"The narration only matches {matched:.0%} of the script. Run again to re-narrate.")
+    # The voice model sometimes skips or changes words, so check each take and record again if needed.
+    for take in range(1, 4):
+        if not raw_voice.exists():
+            step(f"narrating, take {take}")
+            speak(" ".join(s["text"] for s in scenes), VOICE, raw_voice)
+        media.ffmpeg("-i", raw_voice, "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", voice)
+        with wave.open(str(voice)) as w:
+            total = w.getnframes() / w.getframerate()
+        step("timing captions")
+        captions, cuts, matched, heard_differently = media.captions_and_cuts(
+            scenes, media.transcribe(voice), total, slug)
+        if matched >= 0.97:
+            break
+        step(f"only {matched:.0%} of the script matched: " + "; ".join(heard_differently))
+        raw_voice.replace(work / f"narration_rejected_{take}.wav")
+    else:
+        raise SystemExit("Three narration takes did not match the script closely enough.")
 
     images = []
     for i, scene in enumerate(scenes, 1):
