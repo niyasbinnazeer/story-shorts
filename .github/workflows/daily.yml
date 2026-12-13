@@ -2,7 +2,7 @@ name: Daily story video
 
 on:
   schedule:
-    - cron: "30 3 * * *"   # 09:00 India time
+    - cron: "15 4 * * *"   # 09:45 India time, after the deals run that shares the Gemini key
   workflow_dispatch:
 
 permissions:

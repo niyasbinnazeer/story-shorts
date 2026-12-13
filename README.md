@@ -21,7 +21,7 @@ Each video lands in `outbox/<date>-<topic>/` with `video.mp4`, `title.txt`, `des
 - Music in `music_tracks/`: Kevin MacLeod, CC BY 4.0, credit goes in every description
 
 ## Daily run
-GitHub Actions (`.github/workflows/daily.yml`) runs at 9:00 AM India time, sends the video to a private Telegram
+GitHub Actions (`.github/workflows/daily.yml`) runs at 9:45 AM India time, sends the video to a private Telegram
 chat and saves the finished topic in `history.json`, so `git pull` before editing. A failed run sends a Telegram alert.
 Add topics to `topics.txt`, one Wikipedia title per line.
 
