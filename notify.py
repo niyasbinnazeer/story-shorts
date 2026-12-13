@@ -1,4 +1,10 @@
-"""Sends the newest finished video to your own Telegram chat for review, if a bot is configured."""
+"""Sends the newest finished video to your own Telegram chat for review, if a bot is configured.
+
+  python notify.py             send the newest video
+  python notify.py failed URL  say that today's run failed
+"""
+import json, sys
+
 from config import ROOT, env
 from web import post_form
 
@@ -9,6 +15,12 @@ def main():
     # Review copies go to a private chat only: a user's own chat ID is a positive number.
     if chat and not chat.isdigit():
         raise SystemExit("TELEGRAM_REVIEW_CHAT_ID must be your private chat ID, not a channel or group.")
+    if sys.argv[1:2] == ["failed"]:
+        if token and chat:
+            post_form(f"https://api.telegram.org/bot{token}/sendMessage",
+                      {"chat_id": chat, "text": "Today's story video run had a problem. Details: " + " ".join(sys.argv[2:])})
+            print("Failure alert sent.")
+        return
     boxes = sorted((ROOT / "outbox").glob("*/video.mp4"), key=lambda p: p.stat().st_mtime)
     if not (token and chat and boxes):
         print("Telegram not configured or nothing to send.")
@@ -21,6 +33,11 @@ def main():
               {"video": box / "video.mp4"})
     for name in ("description.txt", "review.txt"):
         post_form(f"{api}/sendDocument", {"chat_id": chat}, {"document": box / name})
+    done = json.loads((ROOT / "history.json").read_text())
+    lines = (line.strip() for line in (ROOT / "topics.txt").read_text().splitlines())
+    left = sum(1 for line in lines if line and not line.startswith("#") and line not in done)
+    if left <= 7:
+        post_form(f"{api}/sendMessage", {"chat_id": chat, "text": f"Only {left} story topics left. Add more to topics.txt."})
     print("Sent to Telegram:", title)
 
 

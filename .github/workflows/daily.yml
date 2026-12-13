@@ -39,7 +39,6 @@ jobs:
         run: test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
       - run: pip install -r requirements.txt
       - run: python make.py
-      - run: python notify.py
       - uses: actions/upload-artifact@v4
         with:
           name: story-video
@@ -50,4 +49,11 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add history.json
-          git commit -m "Mark story topic as made" && git push || echo "nothing to commit"
+          git diff --cached --quiet && exit 0
+          git commit -m "Mark story topic as made"
+          git pull --rebase && git push
+      - name: Send the video to Telegram
+        run: python notify.py
+      - name: Say that something failed
+        if: failure()
+        run: python notify.py failed "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

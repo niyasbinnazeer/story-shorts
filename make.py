@@ -17,18 +17,29 @@ CREDIT = ('Music: "{}" by Kevin MacLeod (incompetech.com)\nLicensed under Creati
           "https://creativecommons.org/licenses/by/4.0/")
 
 
-def next_topic(done):
-    for line in (ROOT / "topics.txt").read_text().splitlines():
-        line = line.strip()
-        if line and not line.startswith("#") and line not in done:
-            return line
-    raise SystemExit("Every topic in topics.txt has been made; add more.")
+def waiting_topics(done):
+    lines = (line.strip() for line in (ROOT / "topics.txt").read_text().splitlines())
+    return [line for line in lines if line and not line.startswith("#") and line not in done]
 
 
 def main():
-    started = time.time()
     done = json.loads(HISTORY.read_text()) if HISTORY.exists() else {}
-    title = sys.argv[1] if len(sys.argv) > 1 else next_topic(done)
+    if len(sys.argv) > 1:
+        return make(sys.argv[1], done)
+    topics = waiting_topics(done)
+    if not topics:
+        raise SystemExit("Every topic in topics.txt has been made; add more.")
+    # If one topic keeps failing, try the next ones so there is still a video today.
+    for title in topics[:3]:
+        try:
+            return make(title, done)
+        except (Exception, SystemExit) as error:
+            print(f"Could not make {title!r}: {error}", flush=True)
+    raise SystemExit("The last three topics tried all failed; see the messages above.")
+
+
+def make(title, done):
+    started = time.time()
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
     work, public = ROOT / "work" / slug, COMPOSER / "public" / slug
     work.mkdir(parents=True, exist_ok=True)

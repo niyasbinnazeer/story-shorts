@@ -1,5 +1,5 @@
 """Turns a Wikipedia article into a scene-by-scene script, then checks the script against the article."""
-import json, re, urllib.parse, urllib.request
+import json, re, time, urllib.error, urllib.parse, urllib.request
 
 from gemini import ask_json
 
@@ -24,8 +24,15 @@ def article(title):
                                     "redirects": 1, "format": "json", "titles": title})
     request = urllib.request.Request(f"https://en.wikipedia.org/w/api.php?{query}",
                                      headers={"User-Agent": "story-shorts/1.0"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        page = next(iter(json.load(response)["query"]["pages"].values()))
+    for wait in (20, 60, None):
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                page = next(iter(json.load(response)["query"]["pages"].values()))
+            break
+        except urllib.error.URLError:
+            if wait is None:
+                raise
+            time.sleep(wait)
     if not page.get("extract"):
         raise SystemExit(f"No Wikipedia article called {title!r}")
     return page["extract"][:30000], page["fullurl"]

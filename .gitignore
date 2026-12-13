@@ -4,3 +4,6 @@ outbox/
 __pycache__/
 .venv/
 openmontage/
+.DS_Store
+channel/logo[0-9].png
+channel/logos.jpg
