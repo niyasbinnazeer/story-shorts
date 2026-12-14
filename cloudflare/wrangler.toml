@@ -1,0 +1,12 @@
+name = "story-shorts-timer"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+account_id = "7af6667020168f682410d543c970b2f1"
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["15 4 * * *", "15 11 * * *"]   # 09:45 and 16:45 India time
+
+[observability]
+enabled = true

@@ -7,3 +7,4 @@ openmontage/
 .DS_Store
 channel/logo[0-9].png
 channel/logos.jpg
+.wrangler/
