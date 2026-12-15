@@ -27,7 +27,11 @@ DESCRIPTION:
 def translations(box):
     box = Path(box)
     clean = lambda name: (box / name).read_text().replace("<", "").replace(">", "").strip()
-    out = ask_json(PROMPT.format(title=clean("title.txt"), description=clean("description.txt")), SCHEMA)
+    return translate(clean("title.txt"), clean("description.txt"))
+
+
+def translate(title, description):
+    out = ask_json(PROMPT.format(title=title, description=description), SCHEMA)
     return {code: {"title": t["title"][:100], "description": t["description"][:4900]} for code, t in out.items()}
 
 
@@ -45,5 +49,27 @@ def apply(box):
     print(video, "now has translations for:", ", ".join(done.get("localizations", {})))
 
 
+def everything():
+    """Adds translations to every video on the channel that has none, using its own title and description."""
+    import youtube
+    auth = youtube.saved_sign_in()
+    access = youtube.token({**auth, "grant_type": "refresh_token"})["access_token"]
+    youtube.check_channel(access)
+    head = {"Authorization": f"Bearer {access}"}
+    uploads = youtube.send(f"{youtube.API}/channels?part=contentDetails&mine=true", headers=head)[1]
+    playlist = uploads["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+    items = youtube.send(f"{youtube.API}/playlistItems?part=contentDetails&maxResults=50&playlistId={playlist}", headers=head)[1]["items"]
+    ids = ",".join(i["contentDetails"]["videoId"] for i in items)
+    videos = youtube.send(f"{youtube.API}/videos?part=snippet,localizations&id={ids}", headers=head)[1]["items"]
+    for v in videos:
+        if v.get("localizations", {}).keys() - {"en"}:
+            print(v["id"], "already has translations:", v["snippet"]["title"]); continue
+        found = translate(v["snippet"]["title"], v["snippet"]["description"])
+        body = {"id": v["id"], "localizations": {**found, "en": {"title": v["snippet"]["title"], "description": v["snippet"]["description"]}}}
+        youtube.send(f"{youtube.API}/videos?part=localizations", json.dumps(body).encode(),
+                     {**head, "Content-Type": "application/json"}, method="PUT")
+        print(v["id"], "translated:", v["snippet"]["title"])
+
+
 if __name__ == "__main__":
-    apply(sys.argv[1])
+    everything() if sys.argv[1:] == ["--all"] else apply(sys.argv[1])
