@@ -88,16 +88,18 @@ def saved_sign_in():
     return json.loads(text) if text.strip() else None
 
 
-def upload():
+def upload(box=None, publish_at=None):
+    """Uploads one folder (the newest in outbox/ by default). publish_at (UTC, ISO) schedules a clean video to go public then.
+    Returns (video id, 'public' | 'private'), or None when there was nothing to do."""
     auth = saved_sign_in()
-    boxes = sorted((ROOT / "outbox").glob("*/video.mp4"), key=lambda p: p.stat().st_mtime)
+    boxes = [box / "video.mp4"] if box else sorted((ROOT / "outbox").glob("*/video.mp4"), key=lambda p: p.stat().st_mtime)
     if not (auth and boxes):
         print("YouTube not set up, or nothing to upload.")
         return
     box = boxes[-1].parent
     record = box / "youtube.txt"
     if record.exists():
-        print("Already uploaded:", record.read_text().strip())
+        print("Already uploaded:", record.read_text().split()[0])
         return
     access = token({**auth, "grant_type": "refresh_token"})["access_token"]
     check_channel(access)
@@ -113,6 +115,9 @@ def upload():
                         "tags": tags,
                         "defaultLanguage": "en", "defaultAudioLanguage": "en"},
             "status": {"privacyStatus": visibility, "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
+    if publish_at and visibility == "public":
+        # YouTube keeps it private and makes it public by itself at that time.
+        body["status"].update(privacyStatus="private", publishAt=publish_at)
     video = boxes[-1].read_bytes()
     headers, _ = send(UPLOAD_URL, json.dumps(body).encode(), {
         "Authorization": f"Bearer {access}", "Content-Type": "application/json; charset=UTF-8",
@@ -124,9 +129,11 @@ def upload():
     status = done.get("status", {})
     print(f"Uploaded {done['id']}: {status.get('privacyStatus')}, "
           f"marked as AI-made: {status.get('containsSyntheticMedia')}")
-    if status.get("privacyStatus") != visibility:
-        raise SystemExit(f"The video is {status.get('privacyStatus')}, not {visibility}. Check it now: "
+    expected = body["status"]["privacyStatus"]
+    if status.get("privacyStatus") != expected or (publish_at and visibility == "public" and not status.get("publishAt")):
+        raise SystemExit(f"The video is {status.get('privacyStatus')}, not {expected}. Check it now: "
                          f"https://studio.youtube.com/video/{done['id']}/edit")
+    return done["id"], visibility
 
 
 if __name__ == "__main__":

@@ -11,11 +11,9 @@ from datetime import date
 import media, writer
 from config import COMPOSER, MUSIC, ROOT, VOICE
 from gemini import speak
+from listing import write_listing
 
 HISTORY = ROOT / "history.json"
-CREDIT = ('Music: "{}" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0\n'
-          "https://creativecommons.org/licenses/by/4.0/")
-
 
 def waiting_topics(done):
     lines = (line.strip() for line in (ROOT / "topics.txt").read_text().splitlines())
@@ -97,19 +95,7 @@ def make(title, done):
                  work, box / "video.mp4")
 
     media.contact_sheet(images, box / "contact.jpg")
-    (box / "title.txt").write_text(story["title"] + "\n")
-    # YouTube shows the first line in search results, and three hashtags above the title.
-    hashtags = [tag if tag.startswith("#") else "#" + tag for tag in story["hashtags"][:2]]
-    hashtags += ["#UnsolvedMysteries", "#History", "#Shorts"]
-    (box / "description.txt").write_text("\n\n".join([
-        story["hook"],
-        "What do you think happened? Tell us in the comments.\nA new unsolved story every day: subscribe so you don't miss one.",
-        f"Source: {story['source']}",
-        "The narration and pictures are AI-generated; the scenes are imagined, not historical records.",
-        CREDIT.format(MUSIC), " ".join(hashtags)]) + "\n")
-    tags = [title.lower() + " mystery", title.lower()] + [t.lower() for t in story["tags"]]
-    tags += ["unsolved mysteries", "history mysteries", "history shorts"]
-    (box / "tags.txt").write_text("\n".join(dict.fromkeys(tags)) + "\n")
+    write_listing(box, title, story, story["source"])
     review = [f"Topic: {title}", f"Length: {total + 0.6:.0f} s, {writer.words(story)} words",
               f"Captions matched: {matched:.1%}", "", "SCRIPT"] + [s["text"] for s in scenes]
     review += ["", "FACT CHECK (automatic, not a guarantee)"] + (story["fact_problems"] or ["no problems reported"])

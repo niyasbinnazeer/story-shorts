@@ -1,0 +1,22 @@
+"""The YouTube description and tags written next to each video."""
+from config import MUSIC
+
+CREDIT = ('Music: "{}" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0\n'
+          "https://creativecommons.org/licenses/by/4.0/")
+
+
+def write_listing(box, topic, story, source):
+    """story needs hook, hashtags (2) and tags; source is the Wikipedia address."""
+    # YouTube shows the first line in search results, and three hashtags above the title.
+    hashtags = [tag if tag.startswith("#") else "#" + tag for tag in story["hashtags"][:2]]
+    hashtags += ["#UnsolvedMysteries", "#History", "#Shorts"]
+    (box / "title.txt").write_text(story["title"] + "\n")
+    (box / "description.txt").write_text("\n\n".join([
+        story["hook"],
+        "What do you think happened? Tell us in the comments.\nA new unsolved story every day: subscribe so you don't miss one.",
+        f"Source: {source}",
+        "The narration and pictures are AI-generated; the scenes are imagined, not historical records.",
+        CREDIT.format(MUSIC), " ".join(hashtags)]) + "\n")
+    tags = [topic.lower() + " mystery", topic.lower()] + [t.lower() for t in story["tags"]]
+    tags += ["unsolved mysteries", "history mysteries", "history shorts"]
+    (box / "tags.txt").write_text("\n".join(dict.fromkeys(tags)) + "\n")
