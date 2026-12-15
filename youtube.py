@@ -11,7 +11,7 @@ from config import ROOT, env
 CHANNEL_ID = "UCseEl5vA0ZwYtC62YR1bEAA"  # Unsolved by Lantern: nothing is uploaded anywhere else
 CLIENT_FILE = ROOT / "../Automated Youtube Shorts/client_secrets.json"
 AUTH_FILE = ROOT / "youtube_auth.json"
-SCOPES = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly"
+SCOPES = "https://www.googleapis.com/auth/youtube"  # manage the channel's videos: upload, and add translations to earlier ones
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 API = "https://www.googleapis.com/youtube/v3"
 UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status,localizations"
