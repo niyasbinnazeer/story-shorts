@@ -14,7 +14,7 @@ from config import COMPOSER, MUSIC, VOICE
 from gemini import ask_json, speak
 
 LANGUAGES = {"hi": "Hindi", "es": "Spanish", "pt": "Portuguese (Brazil)", "ar": "Arabic", "id": "Indonesian",
-             "fr": "French", "de": "German", "bn": "Bengali", "ta": "Tamil", "te": "Telugu"}
+             "fr": "French", "de": "German", "bn": "Bengali", "ta": "Tamil", "te": "Telugu", "ml": "Malayalam"}
 LINES = {"type": "OBJECT", "properties": {"lines": {"type": "ARRAY", "items": {"type": "STRING"}}}, "required": ["lines"]}
 PROMPT = """Translate this spoken narration for a one-minute history Short into {language}.
 
