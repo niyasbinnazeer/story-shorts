@@ -1,4 +1,4 @@
-"""Uploads the newest finished video to the channel as PRIVATE. You make it public yourself in YouTube Studio.
+"""Uploads the newest finished video to the channel: public if the automatic fact check found nothing, otherwise private.
 
   python youtube.py --sign-in   once, on your Mac: allow access and pick the Unsolved by Lantern channel
   python youtube.py             upload the newest video in outbox/
@@ -105,12 +105,14 @@ def upload():
     tags_file = box / "tags.txt"
     tags = tags_file.read_text().split("\n") if tags_file.exists() else []
     tags = [t.strip() for t in tags if t.strip()]
+    # A video whose fact check flagged something is held back as private for you to read and decide.
+    visibility = "public" if "no problems reported" in (box / "review.txt").read_text() else "private"
     clean = lambda name: (box / name).read_text().replace("<", "").replace(">", "").strip()
     description = clean("description.txt")
     body = {"snippet": {"title": clean("title.txt")[:100], "description": description[:4900], "categoryId": "27",
                         "tags": tags,
                         "defaultLanguage": "en", "defaultAudioLanguage": "en"},
-            "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
+            "status": {"privacyStatus": visibility, "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
     video = boxes[-1].read_bytes()
     headers, _ = send(UPLOAD_URL, json.dumps(body).encode(), {
         "Authorization": f"Bearer {access}", "Content-Type": "application/json; charset=UTF-8",
@@ -118,12 +120,13 @@ def upload():
     _, done = send(headers["Location"], video, {"Authorization": f"Bearer {access}", "Content-Type": "video/mp4"},
                    method="PUT")
 
-    record.write_text(done["id"] + "\n")
+    record.write_text(f"{done['id']}\n{visibility}\n")
     status = done.get("status", {})
     print(f"Uploaded {done['id']}: {status.get('privacyStatus')}, "
           f"marked as AI-made: {status.get('containsSyntheticMedia')}")
-    if status.get("privacyStatus") != "private":
-        raise SystemExit(f"The video is NOT private. Check it now: https://studio.youtube.com/video/{done['id']}/edit")
+    if status.get("privacyStatus") != visibility:
+        raise SystemExit(f"The video is {status.get('privacyStatus')}, not {visibility}. Check it now: "
+                         f"https://studio.youtube.com/video/{done['id']}/edit")
 
 
 if __name__ == "__main__":

@@ -30,9 +30,14 @@ def main():
     api = f"https://api.telegram.org/bot{token}"
     title = (box / "title.txt").read_text().strip()
     record = box / "youtube.txt"
-    link = (f"\nOn YouTube as private. To publish: https://studio.youtube.com/video/{record.read_text().strip()}/edit"
-            if record.exists() else "")
-    post_form(f"{api}/sendVideo", {"chat_id": chat, "caption": f"{warning}Review before publishing: {title}{link}"[:1000]},
+    link, lead = "", "Review"
+    if record.exists():
+        video, visibility = (record.read_text().split() + ["private"])[:2]
+        if visibility == "public":
+            lead, link = "Published", f"\nLive: https://youtube.com/shorts/{video}\nTo take it down: https://studio.youtube.com/video/{video}/edit"
+        else:
+            lead, link = "Held back as private", f"\nTo publish: https://studio.youtube.com/video/{video}/edit"
+    post_form(f"{api}/sendVideo", {"chat_id": chat, "caption": f"{warning}{lead}: {title}{link}"[:1000]},
               {"video": box / "video.mp4"})
     for name in ("description.txt", "review.txt"):
         post_form(f"{api}/sendDocument", {"chat_id": chat}, {"document": box / name})
