@@ -34,7 +34,7 @@ does, runs stop with no alert. Replace it with `npx wrangler@4 secret put GH_TOK
 
 ## YouTube
 `youtube.py` uploads each video to Unsolved by Lantern, marked as AI-made. It is public when the automatic fact check found
-nothing, and private when it flagged something, so you can read it and decide in Studio (the Telegram message links to it).
+no serious problem, and private when it found one, so you can read it and decide in Studio (the Telegram message links to it).
 It refuses any other channel. Sign in once with `python youtube.py --sign-in` (uses the deals project's
 `client_secrets.json`), then put the contents of `youtube_auth.json` in the GitHub secret `YOUTUBE_AUTH`. Without that
 secret, runs skip the upload.

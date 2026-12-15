@@ -17,7 +17,7 @@ STORY = _obj(scenes={"type": "ARRAY", "items": _obj(text=STRING, prompt=STRING,
                                                     particles={"type": "STRING", "enum": PARTICLES})})
 META = _obj(title=STRING, hook=STRING, hashtags={"type": "ARRAY", "items": STRING},
             tags={"type": "ARRAY", "items": STRING})
-CHECK = _obj(problems={"type": "ARRAY", "items": _obj(sentence=STRING, why=STRING)})
+CHECK = _obj(problems={"type": "ARRAY", "items": _obj(sentence=STRING, why=STRING, serious={"type": "BOOLEAN"})})
 
 
 def article(title):
@@ -99,6 +99,10 @@ VERIFY = """You are a strict fact checker. List every sentence of the SCRIPT tha
 support, states a theory or legend as fact, or gets a number, date or name wrong. Storytelling questions and
 atmosphere are fine. If everything is supported, return an empty list.
 
+Set serious to true only if a viewer would come away believing something FALSE: a wrong number, date, name or place, a
+theory or legend stated as fact, or a detail the source contradicts or does not contain. Set serious to false for
+nitpicks: loose wording, omitted context, a true statement phrased a little differently from the source.
+
 SCRIPT:
 {script}
 
@@ -108,7 +112,7 @@ SOURCE:
 
 
 def write(title):
-    """Returns (story, source url, unresolved problems)."""
+    """Returns (story, source url, serious problems, minor notes)."""
     source, url = article(title)
     feedback, best = "", None
     for _ in range(5):
@@ -118,8 +122,10 @@ def write(title):
             script = "\n".join(s["text"] for s in story["scenes"])
             facts = ask_json(VERIFY.format(script=script, source=source), CHECK)["problems"]
             notes = [f"{p['sentence']} -- {p['why']}" for p in facts]
-            if best is None or len(notes) < len(best[1]):
-                best = (story, notes)
+            serious = [f"{p['sentence']} -- {p['why']}" for p in facts if p["serious"]]
+            # Prefer the draft with the fewest serious problems, then the fewest of any kind.
+            if best is None or (len(serious), len(notes)) < (len(best[2]), len(best[1])):
+                best = (story, notes, serious)
             problems = notes
         if not problems:
             break
@@ -130,4 +136,5 @@ def write(title):
     story = best[0]
     script = "\n".join(s["text"] for s in story["scenes"])
     story.update(ask_json(META_PROMPT.format(title=title, script=script), META))
-    return story, url, best[1]
+    # Only serious problems hold a video back; the rest are listed as notes.
+    return story, url, best[2], [n for n in best[1] if n not in best[2]]

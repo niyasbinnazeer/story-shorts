@@ -50,8 +50,8 @@ def make(title, done):
     story_file = work / "story.json"
     if not story_file.exists():
         step(f"writing: {title}")
-        story, url, problems = writer.write(title)
-        story_file.write_text(json.dumps({**story, "source": url, "fact_problems": problems}, indent=2))
+        story, url, problems, minor = writer.write(title)
+        story_file.write_text(json.dumps({**story, "source": url, "fact_problems": problems, "minor_notes": minor}, indent=2))
     story = json.loads(story_file.read_text())
     scenes = story["scenes"]
 
@@ -99,6 +99,7 @@ def make(title, done):
     review = [f"Topic: {title}", f"Length: {total + 0.6:.0f} s, {writer.words(story)} words",
               f"Captions matched: {matched:.1%}", "", "SCRIPT"] + [s["text"] for s in scenes]
     review += ["", "FACT CHECK (automatic, not a guarantee)"] + (story["fact_problems"] or ["no problems reported"])
+    review += ["", "MINOR NOTES (do not hold the video back)"] + (story.get("minor_notes") or ["none"])
     review += ["", "LISTEN FOR (the speech recogniser heard these differently)"] + (heard_differently or ["nothing"])
     (box / "review.txt").write_text("\n".join(review) + "\n")
 

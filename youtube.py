@@ -1,4 +1,4 @@
-"""Uploads the newest finished video to the channel: public if the automatic fact check found nothing, otherwise private.
+"""Uploads the newest finished video to the channel: public unless the automatic fact check found a serious problem, then private.
 
   python youtube.py --sign-in   once, on your Mac: allow access and pick the Unsolved by Lantern channel
   python youtube.py             upload the newest video in outbox/
