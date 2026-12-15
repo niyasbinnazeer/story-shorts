@@ -102,10 +102,13 @@ def upload():
     access = token({**auth, "grant_type": "refresh_token"})["access_token"]
     check_channel(access)
 
+    tags_file = box / "tags.txt"
+    tags = tags_file.read_text().split("\n") if tags_file.exists() else []
+    tags = [t.strip() for t in tags if t.strip()]
     clean = lambda name: (box / name).read_text().replace("<", "").replace(">", "").strip()
     description = clean("description.txt")
     body = {"snippet": {"title": clean("title.txt")[:100], "description": description[:4900], "categoryId": "27",
-                        "tags": [word[1:] for word in description.split() if word.startswith("#")],
+                        "tags": tags,
                         "defaultLanguage": "en", "defaultAudioLanguage": "en"},
             "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
     video = boxes[-1].read_bytes()
