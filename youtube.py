@@ -14,7 +14,7 @@ AUTH_FILE = ROOT / "youtube_auth.json"
 SCOPES = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 API = "https://www.googleapis.com/youtube/v3"
-UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status"
+UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status,localizations"
 
 
 def send(url, data=None, headers=None, method=None):
@@ -115,6 +115,12 @@ def upload(box=None, publish_at=None):
                         "tags": tags,
                         "defaultLanguage": "en", "defaultAudioLanguage": "en"},
             "status": {"privacyStatus": visibility, "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
+    try:  # titles and descriptions in Hindi, Tamil, Malayalam and Spanish; the upload goes ahead without them if this fails
+        import localize
+        body["localizations"] = localize.translations(box)
+        body["localizations"]["en"] = {"title": body["snippet"]["title"], "description": body["snippet"]["description"]}
+    except BaseException as error:
+        print("No translated titles this time:", error)
     if publish_at and visibility == "public":
         # YouTube keeps it private and makes it public by itself at that time.
         body["status"].update(privacyStatus="private", publishAt=publish_at)

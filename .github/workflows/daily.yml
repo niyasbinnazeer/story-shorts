@@ -59,6 +59,10 @@ jobs:
       - name: Send the video to Telegram
         if: ${{ !cancelled() }}
         run: python notify.py
+      - name: Make the audio in Hindi, Tamil, Malayalam and Spanish and send it to Telegram
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: python dub.py "$(ls -d outbox/*/ | tail -1)" hi ta ml es --send
       - name: Add more topics when they run low
         if: ${{ !cancelled() }}
         run: |
