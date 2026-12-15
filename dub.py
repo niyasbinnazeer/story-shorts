@@ -72,6 +72,24 @@ def dub(box, code):
     print(f"{code}: wrote {out.name} and dub_{code}.mp4 ({length:.0f}s)")
 
 
+def send(box, code):
+    """Sends the audio file to your private review chat as a document, named by video and language."""
+    from config import env
+    from web import post_form
+    token = env("STORY_BOT_TOKEN", "") or env("TELEGRAM_BOT_TOKEN", "")
+    chat = env("TELEGRAM_REVIEW_CHAT_ID", "")
+    if not (token and chat.isdigit()):
+        return
+    box = Path(box)
+    title = (box / "title.txt").read_text().strip() if (box / "title.txt").exists() else box.name
+    post_form(f"https://api.telegram.org/bot{token}/sendDocument",
+              {"chat_id": chat, "caption": f"{LANGUAGES[code]} audio for: {title}"},
+              {"document": box / f"dub_{code}.wav"})
+
+
 if __name__ == "__main__":
-    for code in sys.argv[2:]:
-        dub(sys.argv[1], code)
+    args = [a for a in sys.argv[1:] if a != "--send"]
+    for code in args[1:]:
+        dub(args[0], code)
+        if "--send" in sys.argv:
+            send(args[0], code)

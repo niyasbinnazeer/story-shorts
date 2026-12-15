@@ -1,0 +1,47 @@
+name: Make dubbed audio for the earlier cloud videos (one time)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  dub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: gemini-3.1-flash-lite
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_REVIEW_CHAT_ID: ${{ secrets.TELEGRAM_REVIEW_CHAT_ID }}
+      GH_TOKEN: ${{ github.token }}
+      COMPOSER_DIR: ${{ github.workspace }}/openmontage/remotion-composer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Fetch the video tools (pinned version)
+        run: |
+          git clone https://github.com/OpenMontageInc/OpenMontage.git openmontage
+          git -C openmontage checkout 816c0f8
+          cd openmontage/remotion-composer && npm install --no-audit --no-fund
+      - run: pip install -r requirements.txt
+      - name: Download the videos from the earlier runs
+        run: |
+          for n in 3 4 5 6 7 8 9; do
+            id=$(gh run list --workflow daily.yml --limit 50 --json databaseId,number,conclusion \
+                 -q ".[] | select(.number==$n and .conclusion==\"success\") | .databaseId")
+            [ -n "$id" ] && gh run download "$id" -n story-video -D "art/$n" || echo "run $n: nothing to download"
+          done
+          find art -name video.mp4
+      - name: Make the audio and send it to Telegram
+        run: |
+          for box in art/*/*/; do
+            python dub.py "$box" hi ta ml es --send || echo "failed: $box"
+          done
