@@ -8,3 +8,4 @@ openmontage/
 channel/logo[0-9].png
 channel/logos.jpg
 .wrangler/
+youtube_auth.json

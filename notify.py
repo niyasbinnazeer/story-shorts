@@ -29,7 +29,10 @@ def main():
     warning = "" if "no problems reported" in (box / "review.txt").read_text() else "FACT CHECK FLAGGED. "
     api = f"https://api.telegram.org/bot{token}"
     title = (box / "title.txt").read_text().strip()
-    post_form(f"{api}/sendVideo", {"chat_id": chat, "caption": f"{warning}Review before publishing: {title}"[:1000]},
+    record = box / "youtube.txt"
+    link = (f"\nOn YouTube as private. To publish: https://studio.youtube.com/video/{record.read_text().strip()}/edit"
+            if record.exists() else "")
+    post_form(f"{api}/sendVideo", {"chat_id": chat, "caption": f"{warning}Review before publishing: {title}{link}"[:1000]},
               {"video": box / "video.mp4"})
     for name in ("description.txt", "review.txt"):
         post_form(f"{api}/sendDocument", {"chat_id": chat}, {"document": box / name})

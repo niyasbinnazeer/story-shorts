@@ -32,5 +32,8 @@ Secrets: `GEMINI_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `TEL
 The timer holds its own secret on Cloudflare, `GH_TOKEN`: a GitHub key limited to this repo's Actions. It expires; when it
 does, runs stop with no alert. Replace it with `npx wrangler@4 secret put GH_TOKEN` in `cloudflare/`.
 
-## Not done yet
-- YouTube upload: must be private until approved, with `containsSyntheticMedia` set to true
+## YouTube
+`youtube.py` uploads each video to Unsolved by Lantern as private, marked as AI-made, and the Telegram message links to it
+in Studio. It refuses any other channel. Sign in once with `python youtube.py --sign-in` (uses the deals project's
+`client_secrets.json`), then put the contents of `youtube_auth.json` in the GitHub secret `YOUTUBE_AUTH`. Without that
+secret, runs skip the upload.
