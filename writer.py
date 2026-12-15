@@ -1,5 +1,5 @@
 """Turns a Wikipedia article into a scene-by-scene script, then checks the script against the article."""
-import json, re, time, urllib.error, urllib.parse, urllib.request
+import json, re, time, urllib.error, urllib.parse, urllib.request, zlib
 
 from gemini import ask_json
 
@@ -43,6 +43,36 @@ def words(story):
     return sum(len(re.sub(r"<[^>]*>", "", s["text"]).split()) for s in story["scenes"])
 
 
+# Openers that make viewers swipe away before the story starts.
+WEAK_OPENERS = re.compile(r"^(have you ever|did you know|what if|imagine|welcome|hello|hi\b|today|in this video|"
+                          r"this is|here is|here's|let me|meet|the story of|the mystery of|lantern|unsolved)", re.I)
+WEAK_WORDS = re.compile(r"\b(mystery|mysterious|unsolved|unexplained|lantern|subscribe)\b", re.I)
+
+
+def plain(text):
+    return re.sub(r"<[^>]*>\s*", "", text).strip()
+
+
+def hook_problems(story, title):
+    """The first and last lines carry the video: the first stops the scroll, the last brings comments."""
+    found = []
+    first, last = plain(story["scenes"][0]["text"]), plain(story["scenes"][-1]["text"])
+    name = re.sub(r"\s*\(.*\)$", "", title).lower()
+    if WEAK_OPENERS.match(first) or first.lower().startswith(name) or first.lower().startswith("the " + name):
+        found.append(f"scene 1 starts with a slow opener ({first[:40]!r}): start with the strange fact itself, "
+                     "not the name of the topic, a greeting or a question like 'Have you ever'")
+    if WEAK_WORDS.search(first):
+        found.append("scene 1 must not use the words mystery, mysterious, unsolved, unexplained, Lantern or subscribe: "
+                     "show the strangeness with the fact instead")
+    if "<" in story["scenes"][0]["text"]:
+        found.append("scene 1 must not contain a pause tag; it is spoken straight away")
+    if not last.endswith("?"):
+        found.append("the last scene must end with a question to the viewer")
+    if re.search(r"\b(subscribe|like and|comment below|let us know|in the comments)\b", last, re.I):
+        found.append("the last scene must not ask for likes, subscribes or comments; ask about the story itself")
+    return found
+
+
 def shape_problems(story):
     found = []
     if len(story["scenes"]) != 8:
@@ -59,10 +89,16 @@ PROMPT = """Write a YouTube Short (about 55 seconds) telling the mystery or hist
 
 Use ONLY facts stated in the SOURCE below. Rules:
 - English, plain spoken sentences, about 100 words in total (never more than 115), exactly 8 scenes of 10 to 14 words.
-- Scene 1 is a hook that makes someone stop scrolling. It must be true.
+- Scene 1 is the hook, spoken in the first second with nothing before it: no greeting, no channel name, no topic
+  name first, no "Have you ever" or "Did you know", no "mystery" or "unsolved". Open on the single strangest concrete
+  fact in the SOURCE, so the strange part comes within the first 8 words. It must be true and must not give the
+  answer away. This video's opening style: {opening}
+- Scenes 2 to 7 explain who, where and when, then add clues and turns ("but", "then"), each raising a new question.
+  Never resolve what the source leaves open, and keep the most puzzling unanswered detail for the end.
 - Word every theory as a theory ("one theory says", "may have"), including the sentences that follow it.
 - Leave out any number or detail the source calls disputed or uncertain, or say that it is uncertain.
-- The last scene ends with a question to the viewer.
+- The last scene names what is still unanswered and ends with a question to the viewer about the story itself,
+  never a request to like, subscribe or comment. This video's ending style: {ending}
 - You may put <short pause> before a reveal. No other tags, no stage directions.
 - Write years and large numbers as digits.
 - prompt (per scene): an English description of one vertical illustration that fits that sentence, with the period,
@@ -73,6 +109,33 @@ Use ONLY facts stated in the SOURCE below. Rules:
 SOURCE:
 {source}
 """
+
+# Each video gets one opening and one ending style, taking turns by episode number, so back-to-back videos never open
+# or end the same way and the channel does not sound templated. A rerun of the same topic gets the same style. The examples show the shape only; the facts must come from the SOURCE.
+OPENINGS = [
+    'the impossible detail. State the strangest fact flatly, as if it were ordinary. Shape: "Nine hikers cut their '
+    'tent open from the inside, then walked into the snow."',
+    'the number. Lead with the one number that makes the story strange. Shape: "For 600 years, nobody has read a '
+    'single word of this book."',
+    'the scene. Drop the viewer into the moment in the present tense. Shape: "The ship is sailing on its own. The '
+    'only lifeboat is gone. Nobody is on board."',
+    'the contradiction. Two true facts that should not both be possible. Shape: "This iron pillar has stood in the '
+    'rain for centuries, and it still has barely any rust."',
+    'the last known moment. What was last seen or heard before it went quiet. Shape: "The last radio call came at '
+    '8:43 in the morning. Then, nothing."',
+]
+ENDINGS = [
+    'pick a side. Name two or three explanations from the SOURCE (as theories) and ask which one the viewer believes.',
+    'the one loose thread. Point at the single detail that no theory explains, and ask what explains it.',
+    'what is left today. Say what still exists or is still being searched, and ask what the viewer thinks it means.',
+    'put the viewer there. Ask what the viewer would have done, or where they would look next.',
+]
+
+
+def styles(title, episode=None):
+    pick = zlib.crc32(title.encode()) if episode is None else episode
+    return OPENINGS[pick % len(OPENINGS)], ENDINGS[pick % len(ENDINGS)]
+
 
 # What the title, first line and tags are built on: YouTube's own help pages (only three hashtags show above the title,
 # and over-tagging is penalised) and what the best-viewed history-mystery Shorts do (short, concrete, one clear hook).
@@ -111,22 +174,26 @@ SOURCE:
 """
 
 
-def write(title):
-    """Returns (story, source url, serious problems, minor notes)."""
+def write(title, episode=None):
+    """Returns (story, source url, serious problems, minor notes). episode picks the opening and ending style."""
     source, url = article(title)
     feedback, best = "", None
+    opening, ending = styles(title, episode)
     for _ in range(5):
-        story = ask_json(PROMPT.format(title=title, source=source, feedback=feedback), STORY)
+        story = ask_json(PROMPT.format(title=title, source=source, feedback=feedback, opening=opening, ending=ending),
+                         STORY)
         problems = shape_problems(story)
         if not problems:
+            hooks = hook_problems(story, title)
             script = "\n".join(s["text"] for s in story["scenes"])
             facts = ask_json(VERIFY.format(script=script, source=source), CHECK)["problems"]
             notes = [f"{p['sentence']} -- {p['why']}" for p in facts]
             serious = [f"{p['sentence']} -- {p['why']}" for p in facts if p["serious"]]
-            # Prefer the draft with the fewest serious problems, then the fewest of any kind.
-            if best is None or (len(serious), len(notes)) < (len(best[2]), len(best[1])):
-                best = (story, notes, serious)
-            problems = notes
+            # Prefer the draft with the fewest serious problems, then the weakest-hook problems, then the fewest notes.
+            # A weak hook never stops a video on its own; it is retried and then listed for review.
+            if best is None or (len(serious), len(hooks), len(notes)) < (len(best[2]), len(best[3]), len(best[1])):
+                best = (story, notes, serious, hooks)
+            problems = hooks + notes
         if not problems:
             break
         feedback = ("\nYour previous attempt is below. Keep it, and change only what is needed to fix these problems:\n- "
@@ -137,4 +204,4 @@ def write(title):
     script = "\n".join(s["text"] for s in story["scenes"])
     story.update(ask_json(META_PROMPT.format(title=title, script=script), META))
     # Only serious problems hold a video back; the rest are listed as notes.
-    return story, url, best[2], [n for n in best[1] if n not in best[2]]
+    return story, url, best[2], [f"hook: {h}" for h in best[3]] + [n for n in best[1] if n not in best[2]]

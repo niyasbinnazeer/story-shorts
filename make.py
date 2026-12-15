@@ -50,7 +50,7 @@ def make(title, done):
     story_file = work / "story.json"
     if not story_file.exists():
         step(f"writing: {title}")
-        story, url, problems, minor = writer.write(title)
+        story, url, problems, minor = writer.write(title, episode=len(done))
         story_file.write_text(json.dumps({**story, "source": url, "fact_problems": problems, "minor_notes": minor}, indent=2))
     story = json.loads(story_file.read_text())
     scenes = story["scenes"]
