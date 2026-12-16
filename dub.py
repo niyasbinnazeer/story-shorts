@@ -40,6 +40,8 @@ def script_lines(box):
 
 def dub(box, code):
     box = Path(box).resolve()
+    if (box / f"dub_{code}.wav").exists():
+        print(f"{code}: already made"); return
     video, length = box / "video.mp4", seconds(box / "video.mp4")
     english = script_lines(box)
     lines = ask_json(PROMPT.format(language=LANGUAGES[code], n=len(english), script="\n".join(english)), LINES)["lines"]
