@@ -1,9 +1,10 @@
 """Small Gemini REST client with retries. The key is only ever sent in a request header."""
-import base64, json, time, urllib.error, urllib.request
+import base64, json, time, urllib.error, urllib.request, wave
 
 from config import env
 
 BASE = "https://generativelanguage.googleapis.com/v1beta"
+FALLBACK_VOICES = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
 STYLE = ("warm, suspenseful documentary storyteller speaking to one listener, unhurried and natural, "
          "curious, lowering the voice for the reveals")
 
@@ -33,6 +34,33 @@ def ask_json(prompt, schema):
 
 
 def speak(text, voice, out):
+    """Uses the newest voice model; when its free daily quota is used up, falls back to the older ones (each has its own)."""
+    try:
+        return speak_with_main(text, voice, out)
+    except SystemExit as error:
+        if "429" not in str(error):
+            raise
+    for model in FALLBACK_VOICES:
+        try:
+            reply = _post(f"{BASE}/models/{model}:generateContent", {
+                "contents": [{"parts": [{"text": f"Say this in a {STYLE} voice: {text}"}]}],
+                "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
+                    "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}})
+            parts = reply["candidates"][0].get("content", {}).get("parts")
+            if not parts:
+                continue
+            with wave.open(str(out), "wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000)
+                w.writeframes(base64.b64decode(parts[0]["inlineData"]["data"]))
+            print(f"(voice: {model})")
+            return
+        except SystemExit as error:
+            if "429" not in str(error):
+                raise
+    raise SystemExit("Gemini HTTP 429: every voice model has used its free quota for today")
+
+
+def speak_with_main(text, voice, out):
     reply = _post(f"{BASE}/interactions", {
         "model": "gemini-3.8-flash-tts",
         "input": [{"type": "user_input", "content": [{
