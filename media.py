@@ -9,6 +9,7 @@ from config import COMPOSER, MFLUX, ROOT, env
 from web import post_form
 
 RATE = 48000
+CAMERAS = ["zoom-in", "zoom-out", "pan-left", "pan-right", "ken-burns", "drift-up"]  # the same list as writer.py
 ART = ("cinematic painterly historical illustration, muted cold blue and warm amber light, "
        "dramatic composition, highly detailed, no text, no letters, no watermark")
 
@@ -49,7 +50,7 @@ def image(prompt, seed, out):
 
 
 def contact_sheet(images, out):
-    sheet = Image.new("RGB", (1440, 1280))
+    sheet = Image.new("RGB", (1440, 640 * -(-len(images) // 4)))
     for i, path in enumerate(images):
         sheet.paste(Image.open(path).resize((360, 640)), ((i % 4) * 360, (i // 4) * 640))
     sheet.save(out)
@@ -118,20 +119,33 @@ def pages(words):
 def captions_and_cuts(scenes, heard, total, slug):
     texts = [re.sub(r"<[^>]*>\s*", "", s["text"]).split() for s in scenes]
     times, matched = align([w for t in texts for w in t], heard)
-    captions, spans, at = [], [], 0
+    captions, spans, scene_times, at = [], [], [], 0
     for words in texts:
         mine = times[at:at + len(words)]
         ends = pages(words)
         captions += [{"word": w, "startMs": round(a * 1000), "endMs": round(b * 1000), "pageBreakAfter": i in ends}
                      for i, (w, (a, b)) in enumerate(zip(words, mine))]
         spans.append((mine[0][0], mine[-1][1]))
+        scene_times.append(mine)
         at += len(words)
     edges = [0.0] + [(a[1] + b[0]) / 2 for a, b in zip(spans, spans[1:])] + [total]
-    cuts = [{"id": f"s{i}", "source": "", "type": "anime_scene", "images": [f"{slug}/s{i:02}.png"],
-             "animation": s["camera"], "particles": s["particles"], "particleColor": "#FFFFFF",
-             "particleCount": 25, "particleIntensity": 0.5,
-             "in_seconds": round(edges[i - 1], 3), "out_seconds": round(edges[i], 3)}
-            for i, s in enumerate(scenes, 1)]
+    cuts = []
+    for i, (s, mine) in enumerate(zip(scenes, scene_times), 1):
+        start, end = edges[i - 1], edges[i]
+        shots = [(f"s{i:02}.png", s["camera"], start)]
+        # A scene with a detail picture switches to it on the word nearest its middle, so the picture changes about
+        # every 2 seconds instead of every 4 to 7.
+        if s.get("detail") and len(mine) > 1:
+            middle = (start + end) / 2
+            j = min(range(1, len(mine)), key=lambda k: abs(mine[k][0] - middle))
+            camera = CAMERAS[(CAMERAS.index(s["camera"]) + 3) % len(CAMERAS)] if s["camera"] in CAMERAS else s["camera"]
+            shots.append((f"s{i:02}b.png", camera, (mine[j - 1][1] + mine[j][0]) / 2))
+        for k, (name, camera, at_) in enumerate(shots):
+            until = shots[k + 1][2] if k + 1 < len(shots) else end
+            cuts.append({"id": f"s{i}{'ab'[k]}", "source": "", "type": "anime_scene", "images": [f"{slug}/{name}"],
+                         "animation": camera, "particles": s["particles"], "particleColor": "#FFFFFF",
+                         "particleCount": 25, "particleIntensity": 0.5,
+                         "in_seconds": round(at_, 3), "out_seconds": round(until, 3)})
     return captions, cuts, matched, differences([w for t in texts for w in t], heard)
 
 

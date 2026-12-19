@@ -15,8 +15,9 @@ from listing import write_listing
 
 HISTORY = ROOT / "history.json"
 
-def waiting_topics(done):
-    lines = (line.strip() for line in (ROOT / "topics.txt").read_text().splitlines())
+def waiting_topics(done, name="topics.txt"):
+    path = ROOT / name
+    lines = (line.strip() for line in path.read_text().splitlines()) if path.exists() else ()
     return [line for line in lines if line and not line.startswith("#") and line not in done]
 
 
@@ -24,11 +25,14 @@ def main():
     done = json.loads(HISTORY.read_text()) if HISTORY.exists() else {}
     if len(sys.argv) > 1:
         return make(sys.argv[1], done)
-    topics = waiting_topics(done)
-    if not topics:
+    topics, india = waiting_topics(done), waiting_topics(done, "topics_india.txt")
+    # Every other video is an India-linked story (about one a day): the Iron Pillar of Delhi got far more views than
+    # anything else, so this tests whether Indian viewers are the channel's first audience.
+    tries = (india[:2] + topics[:2]) if india and len(done) % 2 == 0 else topics[:3]
+    if not tries:
         raise SystemExit("Every topic in topics.txt has been made; add more.")
     # If one topic keeps failing, try the next ones so there is still a video today.
-    for title in topics[:3]:
+    for title in tries:
         try:
             return make(title, done)
         except (Exception, SystemExit) as error:
@@ -77,18 +81,24 @@ def make(title, done):
 
     images = []
     for i, scene in enumerate(scenes, 1):
-        out = work / f"s{i:02}.png"
-        if not out.exists():
-            step(f"image {i} of {len(scenes)}")
-            media.image(scene["prompt"], 300 + i, out)
-        shutil.copy(out, public / out.name)
-        images.append(out)
+        shots = [(work / f"s{i:02}.png", scene["prompt"], 300 + i)]
+        if scene.get("detail"):  # a second, closer picture halfway through the sentence
+            shots.append((work / f"s{i:02}b.png", scene["detail"], 400 + i))
+        for out, prompt, seed in shots:
+            if not out.exists():
+                step(f"image {out.stem} of scene {i} of {len(scenes)}")
+                media.image(prompt, seed, out)
+            shutil.copy(out, public / out.name)
+            images.append(out)
 
     step("music and render")
     media.music_bed(voice, MUSIC, total + 0.6, public / "music.wav")
     box = ROOT / "outbox" / f"{date.today()}-{slug}"
     box.mkdir(parents=True, exist_ok=True)
-    media.render({"cuts": cuts, "captions": captions, "tailPaddingSeconds": 0.6,
+    # The strangest fact in big letters over the first 2 seconds, for viewers scrolling with the sound off.
+    overlays = [{"type": "hero_title", "text": story["screen_hook"], "accentColor": "#F5B041", "in_seconds": 0,
+                 "out_seconds": round(min(2.4, cuts[0]["out_seconds"]), 3)}] if story.get("screen_hook") else []
+    media.render({"cuts": cuts, "overlays": overlays, "captions": captions, "tailPaddingSeconds": 0.6,
                   "audio": {"narration": {"src": f"{slug}/narration.wav", "volume": 1.2},
                             "music": {"src": f"{slug}/music.wav", "volume": 1.0, "loop": False}},
                   "captionStyle": {"wordsPerPage": 5, "fontSize": 54, "bottomOffset": 360}},
@@ -96,7 +106,8 @@ def make(title, done):
 
     media.contact_sheet(images, box / "contact.jpg")
     write_listing(box, title, story, story["source"])
-    review = [f"Topic: {title}", f"Length: {total + 0.6:.0f} s, {writer.words(story)} words",
+    review = [f"Topic: {title}", f"Length: {total + 0.6:.0f} s, {writer.words(story)} words, {len(images)} pictures",
+              f"Screen text: {story.get('screen_hook') or 'none'}",
               f"Captions matched: {matched:.1%}", "", "SCRIPT"] + [s["text"] for s in scenes]
     review += ["", "FACT CHECK (automatic, not a guarantee)"] + (story["fact_problems"] or ["no problems reported"])
     review += ["", "MINOR NOTES (do not hold the video back)"] + (story.get("minor_notes") or ["none"])

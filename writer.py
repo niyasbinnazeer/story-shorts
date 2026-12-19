@@ -12,10 +12,10 @@ def _obj(**props):
 
 
 STRING = {"type": "STRING"}
-STORY = _obj(scenes={"type": "ARRAY", "items": _obj(text=STRING, prompt=STRING,
+STORY = _obj(scenes={"type": "ARRAY", "items": _obj(text=STRING, prompt=STRING, detail=STRING,
                                                     camera={"type": "STRING", "enum": CAMERAS},
                                                     particles={"type": "STRING", "enum": PARTICLES})})
-META = _obj(title=STRING, hook=STRING, hashtags={"type": "ARRAY", "items": STRING},
+META = _obj(title=STRING, hook=STRING, screen_hook=STRING, hashtags={"type": "ARRAY", "items": STRING},
             tags={"type": "ARRAY", "items": STRING})
 CHECK = _obj(problems={"type": "ARRAY", "items": _obj(sentence=STRING, why=STRING, serious={"type": "BOOLEAN"})})
 
@@ -77,18 +77,20 @@ def shape_problems(story):
     found = []
     if len(story["scenes"]) != 8:
         found.append(f"there must be exactly 8 scenes, not {len(story['scenes'])}")
-    if not 90 <= words(story) <= 120:
+    # About 30 seconds: short Shorts are watched to the end more often, and that decides how far YouTube shows them.
+    if not 60 <= words(story) <= 82:
         n = words(story)
-        found.append(f"the narration must be 90 to 115 words, not {n}: " +
-                     (f"cut about {n - 100} words by dropping the least important details" if n > 115
-                      else f"add about {100 - n} words"))
+        found.append(f"the narration must be 60 to 80 words, not {n}: " +
+                     (f"cut about {n - 70} words by dropping the least important details" if n > 80
+                      else f"add about {70 - n} words"))
     return found
 
 
-PROMPT = """Write a YouTube Short (about 55 seconds) telling the mystery or history of "{title}".
+PROMPT = """Write a YouTube Short (about 30 seconds) telling the mystery or history of "{title}".
 
 Use ONLY facts stated in the SOURCE below. Rules:
-- English, plain spoken sentences, about 100 words in total (never more than 115), exactly 8 scenes of 10 to 14 words.
+- English, plain spoken sentences, about 70 words in total (never more than 80), exactly 8 scenes of 7 to 10 words.
+  Short and fast: one fact per scene, no filler.
 - Scene 1 is the hook, spoken in the first second with nothing before it: no greeting, no channel name, no topic
   name first, no "Have you ever" or "Did you know", no "mystery" or "unsolved". Open on the single strangest concrete
   fact in the SOURCE, so the strange part comes within the first 8 words. It must be true and must not give the
@@ -104,6 +106,9 @@ Use ONLY facts stated in the SOURCE below. Rules:
 - prompt (per scene): an English description of one vertical illustration that fits that sentence, with the period,
   place, people, objects and light. Never ask for text, letters, maps with labels, gore or a real person's likeness.
   Repeat the description of recurring people or places so they look alike across scenes.
+- detail (per scene): a second illustration for the same sentence, shown halfway through it: a close-up of a
+  different subject from prompt (a hand, a face, an object, a clue, a detail of the place) in the same period and
+  light, with the same rules. Together the two pictures should feel like two camera shots of one moment.
 - Vary camera and particles between scenes.
 {feedback}
 SOURCE:
@@ -148,6 +153,9 @@ META_PROMPT = """Write the YouTube title, description first line, hashtags and t
   "unsolved", "unidentified" or "unexplained" in the title; show the strangeness instead. Patterns (do not copy their facts):
   "Mary Celeste: Found Adrift With Nobody Aboard"   "Voynich Manuscript: The Book Nobody Can Read"
   "Flannan Isles: Three Keepers, One Empty Lighthouse"   "Antikythera Mechanism: A Computer From 2,000 Years Ago"
+- screen_hook: 2 to 4 words, at most 18 characters including spaces, shown in big letters over the first 2 seconds
+  while the first line is spoken. A punchy fragment of the strangest fact, in different words from the first line,
+  like "1,600 YEARS. NO RUST." or "NOBODY CAN READ IT". Only facts from the script.
 - hook: ONE sentence under 140 characters. It is the first line of the description and shows in search results, so it
   must name "{title}" and say what is still unanswered. Only facts from the script.
 - hashtags: exactly 2, specific to this story (the name of the person, place, event or object, as one word starting
@@ -203,5 +211,9 @@ def write(title, episode=None):
     story = best[0]
     script = "\n".join(s["text"] for s in story["scenes"])
     story.update(ask_json(META_PROMPT.format(title=title, script=script), META))
+    # The title card wraps letter by letter, so a long one would break words; leave it out rather than break them.
+    story["screen_hook"] = story.get("screen_hook", "").strip().upper()
+    if len(story["screen_hook"]) > 20:
+        story["screen_hook"] = ""
     # Only serious problems hold a video back; the rest are listed as notes.
     return story, url, best[2], [f"hook: {h}" for h in best[3]] + [n for n in best[1] if n not in best[2]]

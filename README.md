@@ -6,10 +6,12 @@ Makes history and mystery YouTube Shorts from a list of Wikipedia topics.
 ../OpenMontage/.venv/bin/python make.py
 ```
 
-1. Gemini writes an 8-scene script from the article, then checks it against the article.
+1. Gemini writes an 8-scene script of about 70 words (about 30 seconds) from the article, then checks it against the
+   article. It also writes a short line of screen text for the first 2 seconds.
 2. Gemini narrates it (voice in `config.json`).
 3. faster-whisper times the captions.
-4. Cloudflare Workers AI draws eight images (a local model is used when its keys are not set).
+4. Cloudflare Workers AI draws 16 images, two per scene, so the picture changes about every 2 seconds (a local model
+   is used when its keys are not set).
 5. A quiet royalty-free track is mixed in and Remotion renders the video.
 
 Each video lands in `outbox/<date>-<topic>/` with `video.mp4`, `title.txt`, `description.txt`, `review.txt` and
@@ -24,7 +26,8 @@ Each video lands in `outbox/<date>-<topic>/` with `video.mp4`, `title.txt`, `des
 A Cloudflare timer (`cloudflare/`) starts the GitHub workflow (`.github/workflows/daily.yml`) at 9:45 AM and 4:45 PM India
 time, because GitHub's own schedule ran hours late. Each run sends its video to a private Telegram
 chat and saves the finished topic in `history.json`, so `git pull` before editing. A failed run sends a Telegram alert.
-`refill.py` adds topics to `topics.txt` (one Wikipedia title per line) when fewer than 14 are waiting.
+`refill.py` adds topics to `topics.txt` (one Wikipedia title per line) when fewer than 14 are waiting. Every other video
+comes from `topics_india.txt` (India-linked stories), which `refill.py` tops up when fewer than 7 are waiting.
 
 Secrets: `GEMINI_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `TELEGRAM_BOT_TOKEN`,
 `TELEGRAM_REVIEW_CHAT_ID`.
