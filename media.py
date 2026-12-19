@@ -9,6 +9,14 @@ from config import COMPOSER, MFLUX, ROOT, env
 from web import post_form
 
 RATE = 48000
+FPS = 30  # the renderer's frame rate
+
+
+def on_frame(seconds):
+    """Cut times on whole frames, so no frame falls between two pictures and shows the empty background."""
+    return round(round(seconds * FPS) / FPS, 4)
+
+
 CAMERAS = ["zoom-in", "zoom-out", "pan-left", "pan-right", "ken-burns", "drift-up"]  # the same list as writer.py
 ART = ("cinematic painterly historical illustration, muted cold blue and warm amber light, "
        "dramatic composition, highly detailed, no text, no letters, no watermark")
@@ -145,7 +153,7 @@ def captions_and_cuts(scenes, heard, total, slug):
             cuts.append({"id": f"s{i}{'ab'[k]}", "source": "", "type": "anime_scene", "images": [f"{slug}/{name}"],
                          "animation": camera, "particles": s["particles"], "particleColor": "#FFFFFF",
                          "particleCount": 25, "particleIntensity": 0.5,
-                         "in_seconds": round(at_, 3), "out_seconds": round(until, 3)})
+                         "in_seconds": on_frame(at_), "out_seconds": on_frame(until)})
     return captions, cuts, matched, differences([w for t in texts for w in t], heard)
 
 
