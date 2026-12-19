@@ -11,6 +11,7 @@ from gemini import ask_json
 from web import post_form
 
 LOW, ADD = 14, 30        # two videos a day, so refill with about a week in hand
+INDIA_LOW, INDIA_ADD = 7, 14  # topics_india.txt: about one India-linked video a day
 MIN_BYTES = 8000         # shorter articles do not hold enough for a story
 
 PROMPT = """Suggest 60 English Wikipedia article titles for short documentary videos about history and mysteries:
@@ -25,6 +26,10 @@ Rules:
 - No crimes against identifiable victims, no living people, no wars or atrocities, no religious claims.
 - Nothing from this list of topics already used:
 {used}
+"""
+INDIA = """
+- Every title must be about a place, object, event or puzzle in India or South Asia (India, Pakistan, Bangladesh,
+  Sri Lanka, Nepal, Bhutan), such as lost cities, undeciphered scripts, strange natural events or ancient engineering.
 """
 JUDGE = """You pick topics for a channel about mysteries and surprising history. From this list keep only the titles
 where a viewer would stop scrolling: there is an open question or a startling true story. Drop ordinary places,
@@ -63,12 +68,17 @@ def lookup(titles):
 def main():
     dry = "--dry-run" in sys.argv
     done = json.loads(make.HISTORY.read_text())
-    waiting = make.waiting_topics(done)
-    if len(waiting) >= LOW and not dry:
-        print(f"{len(waiting)} topics waiting; no refill needed.")
+    refill(done, "topics.txt", LOW, ADD, "", dry, required=True)
+    refill(done, "topics_india.txt", INDIA_LOW, INDIA_ADD, INDIA, dry, required=False)
+
+
+def refill(done, name, low, add, extra, dry, required):
+    waiting = make.waiting_topics(done, name)
+    if len(waiting) >= low and not dry:
+        print(f"{len(waiting)} topics waiting in {name}; no refill needed.")
         return
-    used = list(done) + waiting
-    suggested = ask_json(PROMPT.format(used="\n".join(used)), SCHEMA)["titles"]
+    used = list(done) + make.waiting_topics(done) + make.waiting_topics(done, "topics_india.txt")
+    suggested = ask_json(PROMPT.format(used="\n".join(used)) + extra, SCHEMA)["titles"]
     taken = {real.lower() for real, _, _ in lookup(used).values()} | {t.lower() for t in used}
     new = []
     for asked, (real, size, ambiguous) in lookup(suggested).items():
@@ -77,21 +87,25 @@ def main():
             new.append(real)
     if new:  # a second, stricter look
         kept = set(ask_json(JUDGE.format(titles="\n".join(new)), SCHEMA)["titles"])
-        new = [t for t in new if t in kept][:ADD]
+        new = [t for t in new if t in kept][:add]
     if dry:
-        print(f"{len(new)} would be added:", *new, sep="\n  ")
+        print(f"{len(new)} would be added to {name}:", *new, sep="\n  ")
         return
     if not new:
-        raise SystemExit("Topic refill found nothing new.")
-    path = ROOT / "topics.txt"
-    path.write_text(path.read_text().rstrip("\n") + "\n" + "\n".join(new) + "\n")
-    print(f"Added {len(new)} topics.")
+        if required:
+            raise SystemExit("Topic refill found nothing new.")
+        print(f"Topic refill found nothing new for {name}.")  # the other list keeps the videos coming
+        return
+    path = ROOT / name
+    old = path.read_text().rstrip("\n") + "\n" if path.exists() else ""
+    path.write_text(old + "\n".join(new) + "\n")
+    print(f"Added {len(new)} topics to {name}.")
     token = env("STORY_BOT_TOKEN", "") or env("TELEGRAM_BOT_TOKEN", "")
     chat = env("TELEGRAM_REVIEW_CHAT_ID", "")
     if token and chat.isdigit():
         post_form(f"https://api.telegram.org/bot{token}/sendMessage", {
             "chat_id": chat, "text": f"Added {len(new)} new story topics. Delete any you do not want from "
-                                     "topics.txt:\n" + "\n".join(new)})
+                                     f"{name}:\n" + "\n".join(new)})
 
 
 if __name__ == "__main__":
