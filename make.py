@@ -98,7 +98,10 @@ def make(title, done):
     # The strangest fact in big letters over the first 2 seconds, for viewers scrolling with the sound off.
     overlays = [{"type": "hero_title", "text": story["screen_hook"], "accentColor": "#F5B041", "in_seconds": 0,
                  "out_seconds": round(min(2.4, cuts[0]["out_seconds"]), 3)}] if story.get("screen_hook") else []
-    media.render({"cuts": cuts, "overlays": overlays, "captions": captions, "tailPaddingSeconds": 0.6,
+    # The last picture stays up through the closing music, so the video never ends on the renderer's empty background.
+    # A hair under the whole frame, because the renderer rounds the video's length up and float maths can tip it over.
+    cuts[-1]["out_seconds"] = round(media.on_frame(total + 0.6) - 0.0001, 4)
+    media.render({"cuts": cuts, "overlays": overlays, "captions": captions, "tailPaddingSeconds": 0,
                   "audio": {"narration": {"src": f"{slug}/narration.wav", "volume": 1.2},
                             "music": {"src": f"{slug}/music.wav", "volume": 1.0, "loop": False}},
                   "captionStyle": {"wordsPerPage": 5, "fontSize": 54, "bottomOffset": 360}},
