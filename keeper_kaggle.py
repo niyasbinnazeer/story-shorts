@@ -27,7 +27,7 @@ def main():
         print("KAGGLE_USERNAME and KAGGLE_KEY (or KAGGLE_API_TOKEN) are not set yet; nothing to do.")
         return
     earlier = kaggle("kernels", "status", KERNEL, check=False).lower()
-    if "running" in earlier or "queued" in earlier:
+    if ("running" in earlier or "queued" in earlier) and os.environ.get("KAGGLE_FOLLOW") == "1":
         print("A run of the notebook is already on Kaggle, so this follows it instead of starting another.")
         return follow(earlier)
     data, code = WORK / "data", WORK / "kernel"
