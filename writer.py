@@ -49,6 +49,10 @@ WEAK_OPENERS = re.compile(r"^(have you ever|did you know|what if|imagine|welcome
 WEAK_WORDS = re.compile(r"\b(mystery|mysterious|unsolved|unexplained|lantern|subscribe)\b", re.I)
 
 
+SPELLED_NUMBER = re.compile(r"\b(hundred|thousand|million|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|"
+                            r"eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\b", re.I)
+
+
 def plain(text):
     return re.sub(r"<[^>]*>\s*", "", text).strip()
 
@@ -81,6 +85,11 @@ def shape_problems(story):
     if len(story["scenes"]) != 8:
         found.append(f"there must be exactly 8 scenes, not {len(story['scenes'])}")
     # About 30 seconds: short Shorts are watched to the end more often, and that decides how far YouTube shows them.
+    # The narration check compares the script with what the speech recogniser hears, and it writes numbers as digits:
+    # "one hundred twenty nine" in a script against "129" heard was enough to fail all three takes.
+    spelled = SPELLED_NUMBER.findall(" ".join(plain(sc["text"]) for sc in story["scenes"]))
+    if spelled:
+        found.append(f"write every number as digits (like 129 or 1845), not in words: {', '.join(sorted(set(spelled)))}")
     if not 60 <= words(story) <= 82:
         n = words(story)
         found.append(f"the narration must be 60 to 80 words, not {n}: " +
@@ -233,7 +242,8 @@ def write(title, episode=None, part=None, previous=""):
         raise SystemExit("The script did not come out in the right shape: " + "; ".join(problems))
     story = best[0]
     if part == 1:  # said the same way every time, so viewers learn it
-        story["scenes"][-1]["text"] = story["scenes"][-1]["text"].rstrip() + " Part 2, tomorrow."
+        # Spelled out: the speech check hears "two", and a digit here made it miss the match.
+        story["scenes"][-1]["text"] = story["scenes"][-1]["text"].rstrip() + " Part two, tomorrow."
     script = "\n".join(s["text"] for s in story["scenes"])
     story.update(ask_json(META_PROMPT.format(title=title, script=script), META))
     if part:
