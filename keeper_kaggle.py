@@ -56,6 +56,8 @@ def main():
     kaggle("kernels", "output", KERNEL, "-p", str(WORK / "result"), check=False)
     clip = WORK / "result" / "talking-keeper.mp4"
     if not clip.exists():
+        for log in (WORK / "result").glob("*.log"):  # show the end of Kaggle's own log in this run's output
+            print(log.read_text(errors="replace")[-6000:])
         raise SystemExit(f"Kaggle finished without a clip ({status.strip()}). Its log is in the run's files.")
     token, chat = env("TELEGRAM_BOT_TOKEN", ""), env("TELEGRAM_REVIEW_CHAT_ID", "")
     if token and chat.isdigit():
