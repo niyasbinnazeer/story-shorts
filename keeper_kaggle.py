@@ -1,6 +1,6 @@
 """Sends the keeper picture and one voice line to Kaggle's free GPU, waits, and sends the clip to Telegram.
 
-Needs the GitHub secrets KAGGLE_USERNAME and KAGGLE_KEY (from kaggle.com, Settings, API, Create New Token).
+Needs the GitHub secrets KAGGLE_USERNAME and either KAGGLE_KEY (from kaggle.json) or KAGGLE_API_TOKEN (a newer token).
 """
 import json, os, shutil, subprocess, sys, time
 
@@ -23,8 +23,8 @@ def kaggle(*args, check=True):
 
 
 def main():
-    if not (USER and os.environ.get("KAGGLE_KEY")):
-        print("KAGGLE_USERNAME and KAGGLE_KEY are not set yet; nothing to do.")
+    if not (USER and (os.environ.get("KAGGLE_KEY") or os.environ.get("KAGGLE_API_TOKEN"))):
+        print("KAGGLE_USERNAME and KAGGLE_KEY (or KAGGLE_API_TOKEN) are not set yet; nothing to do.")
         return
     data, code = WORK / "data", WORK / "kernel"
     for folder in (data, code):
