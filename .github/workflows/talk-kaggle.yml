@@ -10,7 +10,7 @@ permissions:
 jobs:
   kaggle:
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 355
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

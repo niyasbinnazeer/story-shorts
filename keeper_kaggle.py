@@ -58,9 +58,9 @@ def main():
 
 def follow(status):
     missing = 0
-    for minute in range(170):  # up to about 3 hours
-        if minute % 10 == 0:  # show where the notebook has got to
-            logs = subprocess.run(["timeout", "90", "kaggle", "kernels", "logs", "-f", KERNEL],
+    for minute in range(340):  # up to about 5 hours 40 minutes
+        if minute % 30 == 0:  # show where the notebook has got to
+            logs = subprocess.run(["timeout", "20", "kaggle", "kernels", "logs", "-f", KERNEL],
                                   capture_output=True, text=True)
             print("--- Kaggle log so far ---", (logs.stdout + logs.stderr)[-3000:], flush=True)
         if "complete" in status or "error" in status or "cancel" in status:
