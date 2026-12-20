@@ -146,7 +146,8 @@ def captions_and_cuts(scenes, heard, total, slug):
         if s.get("detail") and len(mine) > 1:
             middle = (start + end) / 2
             j = min(range(1, len(mine)), key=lambda k: abs(mine[k][0] - middle))
-            camera = CAMERAS[(CAMERAS.index(s["camera"]) + 3) % len(CAMERAS)] if s["camera"] in CAMERAS else s["camera"]
+            camera = s.get("detail_camera") or (CAMERAS[(CAMERAS.index(s["camera"]) + 3) % len(CAMERAS)]
+                                                if s["camera"] in CAMERAS else s["camera"])
             shots.append((f"s{i:02}b.png", camera, (mine[j - 1][1] + mine[j][0]) / 2))
         for k, (name, camera, at_) in enumerate(shots):
             until = shots[k + 1][2] if k + 1 < len(shots) else end

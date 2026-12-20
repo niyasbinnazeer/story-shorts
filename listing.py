@@ -15,7 +15,8 @@ def write_listing(box, topic, story, source):
         story["hook"],
         "What do you think happened? Tell us in the comments.\nA new unsolved story every day: subscribe so you don't miss one.",
         f"Source: {source}",
-        "The narration and pictures are AI-generated; the scenes are imagined, not historical records.",
+        "The narration and painted pictures are AI-generated; the painted scenes are imagined, not historical records.",
+        *(["Photos: " + "; ".join(story["photo_credits"])] if story.get("photo_credits") else []),
         CREDIT.format(MUSIC), " ".join(hashtags)]) + "\n")
     tags = [topic.lower() + " mystery", topic.lower()] + [t.lower() for t in story["tags"]]
     tags += ["unsolved mysteries", "history mysteries", "history shorts"]

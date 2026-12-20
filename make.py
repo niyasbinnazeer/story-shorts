@@ -8,7 +8,7 @@ The result is a folder in outbox/ to review. Nothing is uploaded.
 import json, re, shutil, sys, time, wave
 from datetime import date
 
-import media, writer
+import media, photos, writer
 from config import COMPOSER, MUSIC, ROOT, VOICE
 from gemini import speak
 from listing import write_listing
@@ -58,6 +58,16 @@ def make(title, done):
         story_file.write_text(json.dumps({**story, "source": url, "fact_problems": problems, "minor_notes": minor}, indent=2))
     story = json.loads(story_file.read_text())
     scenes = story["scenes"]
+    if "photo_credits" not in story:
+        step("looking for real photos")
+        story["photo_credits"] = photos.assign(title, scenes)
+        story_file.write_text(json.dumps(story, indent=2))
+    # The hooded Lantern Keeper opens and closes every video when channel/keeper.png exists.
+    keeper = ROOT / "channel" / "keeper.png"
+    if keeper.exists():
+        scenes[0]["camera"] = "zoom-in"
+        scenes[-1]["detail"] = scenes[-1].get("detail") or "keeper"
+        scenes[-1]["detail_camera"] = "zoom-out"
 
     raw_voice = work / "narration_raw.wav"
     voice = public / "narration.wav"
@@ -87,7 +97,16 @@ def make(title, done):
         for out, prompt, seed in shots:
             if not out.exists():
                 step(f"image {out.stem} of scene {i} of {len(scenes)}")
-                media.image(prompt, seed, out)
+                if keeper.exists() and (out.name == "s01.png" or (i == len(scenes) and out.stem.endswith("b"))):
+                    photos.cover(keeper, out)
+                elif scene.get("photo") and not out.stem.endswith("b"):
+                    try:
+                        photos.frame(scene["photo"]["url"], out)
+                    except Exception as error:  # a photo that will not download gets a painted picture instead
+                        print("Photo failed, painting instead:", error)
+                        media.image(prompt, seed, out)
+                else:
+                    media.image(prompt, seed, out)
             shutil.copy(out, public / out.name)
             images.append(out)
 
