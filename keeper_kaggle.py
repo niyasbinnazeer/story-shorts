@@ -68,7 +68,7 @@ def main():
 
 def follow(status):
     missing = 0
-    for minute in range(150):  # up to about 2.5 hours
+    for minute in range(300):  # up to about 5 hours, queue included
         if minute % 15 == 0:  # show where the notebook has got to
             logs = subprocess.run(["timeout", "20", "kaggle", "kernels", "logs", "-f", KERNEL],
                                   capture_output=True, text=True)

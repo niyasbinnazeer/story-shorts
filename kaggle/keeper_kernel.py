@@ -26,7 +26,7 @@ run("pip install -q -r /kaggle/working/reqs.txt gradio==5.29.0")
 
 # A speed-up add-on (open source, made for this model) lets it finish in a few steps with no extra guidance passes.
 lora = "lightx2v_i2v_480p_rank64.safetensors"
-loras = "/tmp/loras"  # handed to the program as both of its Wan add-on folders
+loras = "/tmp/loras"  # outside /kaggle/working, so it is not copied into the notebook output
 os.makedirs(loras, exist_ok=True)
 for url in ("https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/Lightx2v/"
             "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
@@ -53,35 +53,24 @@ settings = {
     "sliding_window_size": 81,
     "seed": 7,
 }
-if lora:
-    settings.update({"num_inference_steps": 6, "guidance_scale": 1, "audio_guidance_scale": 1,
-                     "activated_loras": [lora], "loras_multipliers": "1"})
-else:
+if not lora:
     settings["num_inference_steps"] = 10
 flags = f"--fp16 --attention sdpa --profile 4 --output-dir {out} --verbose 1"
 if lora:
-    # The program looks for add-ons in folders named in its own code, so link the file into every one of them.
-    import re
-    names = set()
-    for src in glob.glob(f"{wgp}/**/*.py", recursive=True):
-        names.update(re.findall(r"[\"'](loras[\w./-]*)[\"']", open(src, errors="ignore").read()))
-    names |= {"loras", "loras_i2v", "loras/wan", "loras/wan_i2v", "loras/infinitetalk"}
-    for name in sorted(names):
-        if name.endswith((".json", ".py", ".safetensors", ".lset", ".txt")):
-            continue
-        folder = os.path.join(wgp, name)
-        os.makedirs(folder, exist_ok=True)
-        if not os.path.exists(os.path.join(folder, lora)):
-            os.symlink(f"{loras}/{lora}", os.path.join(folder, lora))
-    print("Add-on linked into:", sorted(names), flush=True)
+    # WanGP accepts an absolute path for an add-on (wgp.py: update_loras_url_cache and check_loras_exist keep it as
+    # it is), so no folder guessing. The other values are WanGP's own preset for this add-on,
+    # profiles/wan_i2v/"Image2Video lightx2v - 4 Steps.json": 4 steps and one guidance pass instead of three.
+    settings.update({"activated_loras": [f"{loras}/{lora}"], "loras_multipliers": "1", "num_inference_steps": 4,
+                     "guidance_phases": 1, "guidance_scale": 1, "alt_guidance_scale": 1, "audio_guidance_scale": 1})
 json.dump(settings, open("/kaggle/working/settings.json", "w"), indent=2)
 print("Settings:", json.dumps(settings), flush=True)
 check = f"python wgp.py --process /kaggle/working/settings.json --dry-run {flags}"
 if lora and subprocess.run(check, shell=True, cwd=wgp).returncode:
     # The program would not take the add-on, so make the clip without it rather than stopping.
     print("The program did not accept the speed-up add-on, so this run uses 10 normal steps.", flush=True)
-    for key in ("guidance_scale", "audio_guidance_scale", "activated_loras", "loras_multipliers"):
-        settings.pop(key)
+    for name in ("activated_loras", "loras_multipliers", "guidance_phases", "guidance_scale", "alt_guidance_scale",
+                 "audio_guidance_scale"):
+        settings.pop(name)
     settings["num_inference_steps"] = 10
     json.dump(settings, open("/kaggle/working/settings.json", "w"), indent=2)
     print("Settings:", json.dumps(settings), flush=True)
