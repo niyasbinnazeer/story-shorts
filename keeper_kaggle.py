@@ -30,6 +30,11 @@ def main():
     if os.environ.get("KAGGLE_FOLLOW") == "1":  # a check on the run already on Kaggle: never start a new one
         print("Following the notebook run already on Kaggle.")
         return follow(earlier)
+    for _ in range(20):  # let a run that is still being stopped finish stopping before sending a new one
+        if "acknowledged" not in earlier and "running" not in earlier and "queued" not in earlier:
+            break
+        time.sleep(30)
+        earlier = kaggle("kernels", "status", KERNEL, check=False).lower()
     data, code = WORK / "data", WORK / "kernel"
     for folder in (data, code):
         folder.mkdir(parents=True, exist_ok=True)
@@ -53,7 +58,12 @@ def main():
     pushed = kaggle("kernels", "push", "-p", str(code))
     if "error" in pushed.lower():  # Kaggle reports a refused push in its output, not in its exit code
         raise SystemExit("Kaggle did not accept the notebook: " + pushed.strip()[-300:])
-    follow("")
+    for _ in range(20):  # wait until Kaggle shows the new run, so an old run's status is not read as this one's
+        time.sleep(30)
+        status = kaggle("kernels", "status", KERNEL, check=False).lower()
+        if "running" in status or "queued" in status:
+            break
+    follow(status)
 
 
 def follow(status):
