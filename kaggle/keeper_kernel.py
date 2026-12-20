@@ -58,8 +58,22 @@ if lora:
                      "activated_loras": [lora], "loras_multipliers": "1"})
 else:
     settings["num_inference_steps"] = 10
-flags = (f"--fp16 --attention sdpa --profile 4 --output-dir {out} --verbose 1 "
-         f"--lora-dir {loras} --lora-dir-i2v {loras}")
+flags = f"--fp16 --attention sdpa --profile 4 --output-dir {out} --verbose 1"
+if lora:
+    # The program looks for add-ons in folders named in its own code, so link the file into every one of them.
+    import re
+    names = set()
+    for src in glob.glob(f"{wgp}/**/*.py", recursive=True):
+        names.update(re.findall(r"[\"'](loras[\w./-]*)[\"']", open(src, errors="ignore").read()))
+    names |= {"loras", "loras_i2v", "loras/wan", "loras/wan_i2v", "loras/infinitetalk"}
+    for name in sorted(names):
+        if name.endswith((".json", ".py", ".safetensors", ".lset", ".txt")):
+            continue
+        folder = os.path.join(wgp, name)
+        os.makedirs(folder, exist_ok=True)
+        if not os.path.exists(os.path.join(folder, lora)):
+            os.symlink(f"{loras}/{lora}", os.path.join(folder, lora))
+    print("Add-on linked into:", sorted(names), flush=True)
 json.dump(settings, open("/kaggle/working/settings.json", "w"), indent=2)
 print("Settings:", json.dumps(settings), flush=True)
 check = f"python wgp.py --process /kaggle/working/settings.json --dry-run {flags}"
