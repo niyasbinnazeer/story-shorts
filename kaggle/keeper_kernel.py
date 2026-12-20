@@ -1,6 +1,6 @@
 # Runs on Kaggle's free GPU: the hooded Lantern Keeper speaking one line, with InfiniteTalk through WanGP
 # (open source, made for small graphics cards). Inputs come from the private dataset attached to this notebook.
-import glob, json, os, shutil, subprocess, sys
+import glob, json, os, shutil, subprocess, sys, time
 
 def run(cmd, cwd=None):
     print("$", cmd, flush=True)
@@ -34,16 +34,30 @@ settings = {
     "audio_prompt_type": "A",
     "audio_guide": voice,
     "resolution": "480x832",
-    "video_length": "6s",
-    "num_inference_steps": 20,
+    "video_length": 81,  # one window of 81 frames, about 3 seconds, so no second pass
+    "sliding_window_size": 81,
     "seed": 7,
 }
+if lora:
+    settings.update({"num_inference_steps": 6, "guidance_scale": 1, "audio_guidance_scale": 1,
+                     "activated_loras": [lora], "loras_multipliers": "1"})
+else:
+    settings["num_inference_steps"] = 10
 json.dump(settings, open("/kaggle/working/settings.json", "w"), indent=2)
 flags = f"--fp16 --attention sdpa --profile 4 --output-dir {out} --verbose 1"
 run(f"python wgp.py --process /kaggle/working/settings.json --dry-run {flags}", cwd=wgp)
-run(f"python wgp.py --process /kaggle/working/settings.json {flags}", cwd=wgp)
-found = sorted(glob.glob(f"{out}/**/*.mp4", recursive=True), key=os.path.getmtime)
-if not found:
-    sys.exit("No video was made.")
+# The program can stay open after saving the video, so watch for the file and close the program once it is saved.
+job = subprocess.Popen(f"exec python wgp.py --process /kaggle/working/settings.json {flags}", shell=True, cwd=wgp)
+found, sizes = [], {}
+while True:
+    time.sleep(20)
+    found = sorted(glob.glob(f"{out}/**/*.mp4", recursive=True), key=os.path.getmtime)
+    if found and sizes.get(found[-1]) == os.path.getsize(found[-1]) > 0:
+        break  # the newest video has stopped growing
+    if found:
+        sizes[found[-1]] = os.path.getsize(found[-1])
+    if job.poll() is not None and not found:
+        sys.exit("No video was made.")
+job.kill()
 shutil.copy(found[-1], "/kaggle/working/talking-keeper.mp4")
 print("Made", found[-1])

@@ -27,7 +27,7 @@ def main():
         print("KAGGLE_USERNAME and KAGGLE_KEY (or KAGGLE_API_TOKEN) are not set yet; nothing to do.")
         return
     earlier = kaggle("kernels", "status", KERNEL, check=False).lower()
-    if any(word in earlier for word in ("running", "queued", "complete", "error")):
+    if "running" in earlier or "queued" in earlier:
         print("A run of the notebook is already on Kaggle, so this follows it instead of starting another.")
         return follow(earlier)
     data, code = WORK / "data", WORK / "kernel"
@@ -58,8 +58,8 @@ def main():
 
 def follow(status):
     missing = 0
-    for minute in range(340):  # up to about 5 hours 40 minutes
-        if minute % 30 == 0:  # show where the notebook has got to
+    for minute in range(150):  # up to about 2.5 hours
+        if minute % 15 == 0:  # show where the notebook has got to
             logs = subprocess.run(["timeout", "20", "kaggle", "kernels", "logs", "-f", KERNEL],
                                   capture_output=True, text=True)
             print("--- Kaggle log so far ---", (logs.stdout + logs.stderr)[-3000:], flush=True)
