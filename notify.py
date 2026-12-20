@@ -3,7 +3,7 @@
   python notify.py             send the newest video
   python notify.py failed URL  say that today's run failed
 """
-import json, sys
+import json, os, sys
 
 from config import ROOT, env
 from web import post_form
@@ -30,7 +30,7 @@ def main():
     api = f"https://api.telegram.org/bot{token}"
     title = (box / "title.txt").read_text().strip()
     record = box / "youtube.txt"
-    link, lead = "", "Review"
+    link, lead = "", os.environ.get("NOTIFY_LEAD") or "Review"
     if record.exists():
         video, visibility = (record.read_text().split() + ["private"])[:2]
         if visibility == "public":
