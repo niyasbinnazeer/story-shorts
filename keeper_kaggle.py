@@ -26,6 +26,10 @@ def main():
     if not (USER and (os.environ.get("KAGGLE_KEY") or os.environ.get("KAGGLE_API_TOKEN"))):
         print("KAGGLE_USERNAME and KAGGLE_KEY (or KAGGLE_API_TOKEN) are not set yet; nothing to do.")
         return
+    earlier = kaggle("kernels", "status", KERNEL, check=False).lower()
+    if "running" in earlier or "queued" in earlier or "complete" in earlier:
+        print("A run of the notebook is already on Kaggle, so this follows it instead of starting another.")
+        return follow(earlier)
     data, code = WORK / "data", WORK / "kernel"
     for folder in (data, code):
         folder.mkdir(parents=True, exist_ok=True)
@@ -49,15 +53,19 @@ def main():
     pushed = kaggle("kernels", "push", "-p", str(code))
     if "error" in pushed.lower():  # Kaggle reports a refused push in its output, not in its exit code
         raise SystemExit("Kaggle did not accept the notebook: " + pushed.strip()[-300:])
-    status, missing = "", 0
+    follow("")
+
+
+def follow(status):
+    missing = 0
     for _ in range(170):  # up to about 3 hours
+        if "complete" in status or "error" in status or "cancel" in status:
+            break
         time.sleep(60)
         status = kaggle("kernels", "status", KERNEL, check=False).lower()
         missing = missing + 1 if not status.strip() else 0
         if missing >= 5:
             raise SystemExit("Kaggle has no record of the notebook run.")
-        if "complete" in status or "error" in status or "cancel" in status:
-            break
     kaggle("kernels", "output", KERNEL, "-p", str(WORK / "result"), check=False)
     clip = WORK / "result" / "talking-keeper.mp4"
     if not clip.exists():
