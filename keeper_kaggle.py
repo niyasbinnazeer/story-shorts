@@ -26,6 +26,7 @@ def main():
     if not (USER and (os.environ.get("KAGGLE_KEY") or os.environ.get("KAGGLE_API_TOKEN"))):
         print("KAGGLE_USERNAME and KAGGLE_KEY (or KAGGLE_API_TOKEN) are not set yet; nothing to do.")
         return
+    subprocess.run(["kaggle", "quota"])  # this week's GPU hours used and left
     earlier = kaggle("kernels", "status", KERNEL, check=False).lower()
     if os.environ.get("KAGGLE_FOLLOW") == "1":  # a check on the run already on Kaggle: never start a new one
         print("Following the notebook run already on Kaggle.")
