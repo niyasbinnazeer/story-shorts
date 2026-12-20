@@ -1,0 +1,49 @@
+# Runs on Kaggle's free GPU: the hooded Lantern Keeper speaking one line, with InfiniteTalk through WanGP
+# (open source, made for small graphics cards). Inputs come from the private dataset attached to this notebook.
+import glob, json, os, shutil, subprocess, sys
+
+def run(cmd, cwd=None):
+    print("$", cmd, flush=True)
+    subprocess.run(cmd, shell=True, check=True, cwd=cwd)
+
+run("nvidia-smi; df -h; free -g; python --version")
+keeper = glob.glob("/kaggle/input/**/keeper.png", recursive=True)[0]
+voice = glob.glob("/kaggle/input/**/line.wav", recursive=True)[0]
+out = "/kaggle/working/out"
+os.makedirs(out, exist_ok=True)
+
+# Put the program and its model files on the disk with the most room.
+home = max(["/kaggle/tmp", "/tmp", "/kaggle/working"],
+           key=lambda p: shutil.disk_usage(p).free if os.path.isdir(p) else 0)
+wgp = os.path.join(home, "Wan2GP")
+run(f"git clone --depth 1 https://github.com/deepbeepmeep/Wan2GP {wgp}")
+run("pip install -q torch==2.7.1 torchvision==0.22.1 torchaudio==2.7.1 --index-url https://download.pytorch.org/whl/cu126")
+skip = ("torch", "jax", "pygame", "sounddevice", "gradio")
+reqs = [l for l in open(f"{wgp}/requirements.txt").read().splitlines()
+        if l.strip() and not l.startswith("#") and not l.split("=")[0].split(">")[0].strip().lower().startswith(skip)]
+open("/kaggle/working/reqs.txt", "w").write("\n".join(reqs))
+run("pip install -q -r /kaggle/working/reqs.txt gradio==5.29.0")
+
+settings = {
+    "model_type": "infinitetalk",
+    "prompt": ("A hooded storyteller holds a glowing brass lantern and speaks to the camera, gesturing slowly with his "
+               "free hand, the flame flickering, cloak moving slightly, night, cinematic painting"),
+    "image_prompt_type": "S",
+    "image_start": keeper,
+    "image_refs": [keeper],
+    "audio_prompt_type": "A",
+    "audio_guide": voice,
+    "resolution": "480x832",
+    "video_length": "6s",
+    "num_inference_steps": 20,
+    "seed": 7,
+}
+json.dump(settings, open("/kaggle/working/settings.json", "w"), indent=2)
+flags = f"--fp16 --attention sdpa --profile 4 --output-dir {out} --verbose 1"
+run(f"python wgp.py --process /kaggle/working/settings.json --dry-run {flags}", cwd=wgp)
+run(f"python wgp.py --process /kaggle/working/settings.json {flags}", cwd=wgp)
+found = sorted(glob.glob(f"{out}/**/*.mp4", recursive=True), key=os.path.getmtime)
+if not found:
+    sys.exit("No video was made.")
+shutil.copy(found[-1], "/kaggle/working/talking-keeper.mp4")
+print("Made", found[-1])

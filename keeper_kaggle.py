@@ -1,0 +1,69 @@
+"""Sends the keeper picture and one voice line to Kaggle's free GPU, waits, and sends the clip to Telegram.
+
+Needs the GitHub secrets KAGGLE_USERNAME and KAGGLE_KEY (from kaggle.com, Settings, API, Create New Token).
+"""
+import json, os, shutil, subprocess, sys, time
+
+from config import ROOT, VOICE, env
+from gemini import speak
+from web import post_form
+
+LINE = "Six tonnes of iron. Sixteen hundred years of rain. And still, almost no rust."
+USER = os.environ.get("KAGGLE_USERNAME", "")
+DATASET, KERNEL = f"{USER}/lantern-keeper-inputs", f"{USER}/lantern-keeper-talk"
+WORK = ROOT / "outbox" / "kaggle"
+
+
+def kaggle(*args, check=True):
+    done = subprocess.run(["kaggle", *args], capture_output=True, text=True)
+    print(done.stdout[-2000:], done.stderr[-2000:], flush=True)
+    if check and done.returncode:
+        raise SystemExit(f"kaggle {args[0]} {args[1]} failed")
+    return done.stdout
+
+
+def main():
+    if not (USER and os.environ.get("KAGGLE_KEY")):
+        print("KAGGLE_USERNAME and KAGGLE_KEY are not set yet; nothing to do.")
+        return
+    data, code = WORK / "data", WORK / "kernel"
+    for folder in (data, code):
+        folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ROOT / "channel" / "keeper.png", data / "keeper.png")
+    speak(LINE, VOICE, data / "line.wav")
+    (data / "dataset-metadata.json").write_text(json.dumps(
+        {"title": "lantern-keeper-inputs", "id": DATASET, "licenses": [{"name": "CC0-1.0"}]}))
+    if "lantern-keeper-inputs" in kaggle("datasets", "list", "--mine", "-s", "lantern-keeper-inputs"):
+        kaggle("datasets", "version", "-p", str(data), "-m", "new line", "-r", "zip")
+    else:
+        kaggle("datasets", "create", "-p", str(data), "-r", "zip")  # private unless made public
+    for _ in range(60):
+        if "ready" in kaggle("datasets", "status", DATASET, check=False):
+            break
+        time.sleep(10)
+    shutil.copy(ROOT / "kaggle" / "keeper_kernel.py", code / "keeper_kernel.py")
+    (code / "kernel-metadata.json").write_text(json.dumps({
+        "id": KERNEL, "title": "lantern-keeper-talk", "code_file": "keeper_kernel.py", "language": "python",
+        "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
+        "machine_shape": "NvidiaTeslaT4", "dataset_sources": [DATASET]}))
+    kaggle("kernels", "push", "-p", str(code))
+    status = ""
+    for _ in range(170):  # up to about 3 hours
+        time.sleep(60)
+        status = kaggle("kernels", "status", KERNEL, check=False).lower()
+        if "complete" in status or "error" in status or "cancel" in status:
+            break
+    kaggle("kernels", "output", KERNEL, "-p", str(WORK / "result"), check=False)
+    clip = WORK / "result" / "talking-keeper.mp4"
+    if not clip.exists():
+        raise SystemExit(f"Kaggle finished without a clip ({status.strip()}). Its log is in the run's files.")
+    token, chat = env("TELEGRAM_BOT_TOKEN", ""), env("TELEGRAM_REVIEW_CHAT_ID", "")
+    if token and chat.isdigit():
+        post_form(f"https://api.telegram.org/bot{token}/sendVideo",
+                  {"chat_id": chat, "caption": "SAMPLE, not on YouTube: the Lantern Keeper speaking, made free on Kaggle"},
+                  {"video": clip})
+    print("Sent the talking keeper clip.")
+
+
+if __name__ == "__main__":
+    main()

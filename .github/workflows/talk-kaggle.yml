@@ -1,4 +1,4 @@
-name: Talking keeper sample (test branch only)
+name: Talking keeper on Kaggle (test branch only)
 
 on:
   push:
@@ -8,23 +8,25 @@ permissions:
   contents: read
 
 jobs:
-  talk:
+  kaggle:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 200
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_REVIEW_CHAT_ID: ${{ secrets.TELEGRAM_REVIEW_CHAT_ID }}
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install gradio_client huggingface_hub
-      - run: python talk_sample.py
+      - run: pip install kaggle
+      - run: python keeper_kaggle.py
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: talk-sample
-          path: outbox/talk-sample/
+          name: kaggle-keeper
+          path: outbox/kaggle/result/
           retention-days: 14
