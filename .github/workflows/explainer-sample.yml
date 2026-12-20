@@ -1,0 +1,32 @@
+name: Explainer channel sample pictures (test branch only)
+
+on:
+  push:
+    branches: [explainer-sample]
+    paths: [explainer_sample/**, .github/workflows/explainer-sample.yml]
+
+permissions:
+  contents: read
+
+concurrency: explainer-sample
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow
+      - run: python explainer_sample/images.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: explainer-pictures
+          path: explainer_sample/out/
+          retention-days: 7

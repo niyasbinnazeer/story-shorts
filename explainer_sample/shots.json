@@ -1,0 +1,27 @@
+{
+  "style": "3D animated movie still, Pixar-style stylized cartoon render, soft global illumination, vibrant saturated colors, smooth clay-like materials, shallow depth of field, cinematic vertical composition, highly detailed, no text, no letters, no watermark",
+  "refs": {
+    "bird": "character turnaround reference of one chubby round little blue songbird with huge glossy black eyes, tiny orange beak, fluffy white belly and tiny orange feet, front view, plain light grey background",
+    "eagle": "character reference of one big friendly brown bald eagle with white head, yellow hooked beak and very wide brown wings, front view, plain light grey background"
+  },
+  "shots": [
+    {"ref": "bird", "prompt": "extreme close-up of the chubby blue songbird sitting on a thick black power line, looking straight at the camera with a worried face, tiny electric sparks crackling along the wire, blue sky"},
+    {"ref": "bird", "prompt": "wide shot of a row of five chubby blue songbirds sitting on power lines above a sunny Indian city street, wooden utility pole, warm golden hour light"},
+    {"ref": null,   "prompt": "x-ray cutaway view inside a thick black power line cable, bright glowing electric blue energy rushing through the copper core, dark background"},
+    {"ref": null,   "prompt": "yellow triangular high voltage danger sign with a lightning bolt symbol bolted to a concrete utility pole, dramatic low angle, stormy sky"},
+    {"ref": null,   "prompt": "cute little glowing yellow electricity spark creatures running in a crowd along a power line like cars on a highway, motion blur, sunset"},
+    {"ref": null,   "prompt": "the cute glowing yellow spark creatures jumping off a tall red tower down a slide into a low blue pool, playful, bright daylight"},
+    {"ref": "bird", "prompt": "close-up side view of the blue songbird's two tiny orange feet gripping the same single black power line, glowing blue energy flowing in the wire below"},
+    {"ref": "bird", "prompt": "cutaway view of the blue songbird standing calmly on one wire while bright blue electric energy flows inside the wire straight past under its feet, the bird totally unaffected"},
+    {"ref": "bird", "prompt": "the chubby blue songbird relaxing on a power line wearing tiny sunglasses and sipping a tiny juice box, smug happy face, sunny sky"},
+    {"ref": "eagle", "prompt": "the big brown eagle swooping down toward a wooden utility pole with several power lines, wings spread enormously wide, dramatic sky"},
+    {"ref": "eagle", "prompt": "the eagle perched on one power line with its huge wing stretching out and the wingtip almost touching a second parallel wire, tense moment, dramatic rim light"},
+    {"ref": "eagle", "prompt": "close-up of the eagle's wingtip near a second power line with a small bright blue spark jumping across the tiny gap, the eagle looking shocked with wide eyes"},
+    {"ref": "eagle", "prompt": "the eagle on the crossarm of a utility pole, one wing brushing the metal pole and another wing on a wire, glowing warning outline around the eagle, dramatic"},
+    {"ref": null,   "prompt": "friendly cartoon electrical lineman in an orange safety helmet in a bucket truck, fitting a bright orange plastic cover over a power line insulator on a pole"},
+    {"ref": "eagle", "prompt": "the eagle perched safely on top of a bright orange plastic insulating cover on a power pole, calm and happy, sunny blue sky"},
+    {"ref": "eagle", "prompt": "the eagle sitting proudly on a tall safe perch platform built high above the power lines, panoramic green countryside view below"},
+    {"ref": "bird", "prompt": "the chubby blue songbird alone on a single power line shrugging its tiny wings with a cheeky grin, soft pastel sky"},
+    {"ref": "bird", "prompt": "extreme close-up of the blue songbird on the wire winking at the camera, playful, glossy eyes, bokeh city lights behind"}
+  ]
+}
