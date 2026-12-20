@@ -46,11 +46,16 @@ def main():
         "id": KERNEL, "title": "lantern-keeper-talk", "code_file": "keeper_kernel.py", "language": "python",
         "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
         "machine_shape": "NvidiaTeslaT4", "dataset_sources": [DATASET]}))
-    kaggle("kernels", "push", "-p", str(code))
-    status = ""
+    pushed = kaggle("kernels", "push", "-p", str(code))
+    if "error" in pushed.lower():  # Kaggle reports a refused push in its output, not in its exit code
+        raise SystemExit("Kaggle did not accept the notebook: " + pushed.strip()[-300:])
+    status, missing = "", 0
     for _ in range(170):  # up to about 3 hours
         time.sleep(60)
         status = kaggle("kernels", "status", KERNEL, check=False).lower()
+        missing = missing + 1 if not status.strip() else 0
+        if missing >= 5:
+            raise SystemExit("Kaggle has no record of the notebook run.")
         if "complete" in status or "error" in status or "cancel" in status:
             break
     kaggle("kernels", "output", KERNEL, "-p", str(WORK / "result"), check=False)
