@@ -11,7 +11,9 @@ Makes history and mystery YouTube Shorts from a list of Wikipedia topics.
 2. Gemini narrates it (voice in `config.json`).
 3. faster-whisper times the captions.
 4. Cloudflare Workers AI draws 16 images, two per scene, so the picture changes about every 2 seconds (a local model
-   is used when its keys are not set).
+   is used when its keys are not set). `photos.py` swaps in up to 5 freely licensed photos from Wikipedia and Wikimedia
+   Commons where Gemini finds a good match, credited in the description. When `channel/keeper.png` exists, the hooded
+   Lantern Keeper is the first and last picture of every video.
 5. A quiet royalty-free track is mixed in and Remotion renders the video.
 
 Each video lands in `outbox/<date>-<topic>/` with `video.mp4`, `title.txt`, `description.txt`, `review.txt` and
@@ -24,7 +26,9 @@ Each video lands in `outbox/<date>-<topic>/` with `video.mp4`, `title.txt`, `des
 
 ## Daily run
 A Cloudflare timer (`cloudflare/`) starts the GitHub workflow (`.github/workflows/daily.yml`) at 9:45 AM and 4:45 PM India
-time, because GitHub's own schedule ran hours late. Each run sends its video to a private Telegram
+time, because GitHub's own schedule ran hours late. `make.py` makes one video a day: the 4:45 PM run finds that day's
+video already made and stops without uploading or sending anything. Every third new story is told in two parts on two
+days (the titles end in "(Part 1)" and "(Part 2)"); part 1's script is kept in `parts.json` so part 2 can follow on. Each run sends its video to a private Telegram
 chat and saves the finished topic in `history.json`, so `git pull` before editing. A failed run sends a Telegram alert.
 `refill.py` adds topics to `topics.txt` (one Wikipedia title per line) when fewer than 14 are waiting. Every other video
 comes from `topics_india.txt` (India-linked stories), which `refill.py` tops up when fewer than 7 are waiting.

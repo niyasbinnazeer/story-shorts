@@ -1,6 +1,7 @@
 name: Daily story video
 
-# The times are set in cloudflare/wrangler.toml; that timer starts this workflow.
+# The times are set in cloudflare/wrangler.toml; that timer starts this workflow. It still fires twice a day, but
+# make.py makes one video a day: the later run finds today's video already made and stops.
 on:
   workflow_dispatch:
 
@@ -37,8 +38,10 @@ jobs:
       - name: Cloud images must be configured
         run: test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
       - run: pip install -r requirements.txt
-      - run: python make.py
+      - id: make
+        run: python make.py
       - uses: actions/upload-artifact@v4
+        if: ${{ steps.make.outputs.skipped != 'true' }}
         with:
           name: story-video
           path: outbox/
@@ -48,16 +51,17 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add history.json
+          test -f parts.json && git add parts.json
           git diff --cached --quiet && exit 0
           git commit -m "Mark story topic as made"
           git pull --rebase && git push
       - name: Upload to YouTube as private
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.make.outputs.skipped != 'true' }}
         env:
           YOUTUBE_AUTH: ${{ secrets.YOUTUBE_AUTH }}
         run: python youtube.py
       - name: Send the video to Telegram
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.make.outputs.skipped != 'true' }}
         run: python notify.py
       - name: Add more topics when they run low
         if: ${{ !cancelled() }}

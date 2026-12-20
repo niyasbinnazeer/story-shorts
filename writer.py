@@ -53,7 +53,7 @@ def plain(text):
     return re.sub(r"<[^>]*>\s*", "", text).strip()
 
 
-def hook_problems(story, title):
+def hook_problems(story, title, part=None):
     """The first and last lines carry the video: the first stops the scroll, the last brings comments."""
     found = []
     first, last = plain(story["scenes"][0]["text"]), plain(story["scenes"][-1]["text"])
@@ -66,7 +66,10 @@ def hook_problems(story, title):
                      "show the strangeness with the fact instead")
     if "<" in story["scenes"][0]["text"]:
         found.append("scene 1 must not contain a pause tag; it is spoken straight away")
-    if not last.endswith("?"):
+    if part == 1:
+        if last.endswith("?"):
+            found.append("this is part 1: the last scene must end on a cliffhanger statement, not a question")
+    elif not last.endswith("?"):
         found.append("the last scene must end with a question to the viewer")
     if re.search(r"\b(subscribe|like and|comment below|let us know|in the comments)\b", last, re.I):
         found.append("the last scene must not ask for likes, subscribes or comments; ask about the story itself")
@@ -110,10 +113,28 @@ Use ONLY facts stated in the SOURCE below. Rules:
   different subject from prompt (a hand, a face, an object, a clue, a detail of the place) in the same period and
   light, with the same rules. Together the two pictures should feel like two camera shots of one moment.
 - Vary camera and particles between scenes.
-{feedback}
+{part}{feedback}
 SOURCE:
 {source}
 """
+
+# Two-part stories: part 1 stops at a turning point and part 2 comes the next day, so viewers have a reason to come back
+# and to subscribe. Each part is a full Short of its own with the same rules as any other.
+PART_1 = """
+THIS IS PART 1 OF 2. Tell only the first half of the story: the strange opening fact, who, where and when, and the
+first clues. Stop at the biggest turning point, and keep the rest of the SOURCE for part 2. The last scene ends on a
+cliffhanger STATEMENT (not a question) that makes the viewer need to know what happened next. Do not say "part 2",
+"tomorrow" or "follow"; that is added for you. This overrides the ending style above.
+"""
+PART_2 = """
+THIS IS PART 2 OF 2. Part 1, below, was posted yesterday. Scene 1 picks up from part 1's cliffhanger in one strong
+sentence that also works for someone who did not see part 1 (the same rules for scene 1 apply). Then tell the second
+half: what happened next, the later clues and the theories. Do not retell anything else from part 1. End as the ending
+style above says, with a question.
+PART 1 SCRIPT:
+{previous}
+"""
+
 
 # Each video gets one opening and one ending style, taking turns by episode number, so back-to-back videos never open
 # or end the same way and the channel does not sound templated. A rerun of the same topic gets the same style. The examples show the shape only; the facts must come from the SOURCE.
@@ -182,17 +203,19 @@ SOURCE:
 """
 
 
-def write(title, episode=None):
-    """Returns (story, source url, serious problems, minor notes). episode picks the opening and ending style."""
+def write(title, episode=None, part=None, previous=""):
+    """Returns (story, source url, serious problems, minor notes). episode picks the opening and ending style.
+    part is None for a single video, or 1 or 2 for a two-part story; previous is part 1's script, for part 2."""
     source, url = article(title)
     feedback, best = "", None
     opening, ending = styles(title, episode)
+    part_text = PART_1 if part == 1 else PART_2.format(previous=previous) if part == 2 else ""
     for _ in range(5):
-        story = ask_json(PROMPT.format(title=title, source=source, feedback=feedback, opening=opening, ending=ending),
-                         STORY)
+        story = ask_json(PROMPT.format(title=title, source=source, feedback=feedback, opening=opening, ending=ending,
+                                       part=part_text), STORY)
         problems = shape_problems(story)
         if not problems:
-            hooks = hook_problems(story, title)
+            hooks = hook_problems(story, title, part)
             script = "\n".join(s["text"] for s in story["scenes"])
             facts = ask_json(VERIFY.format(script=script, source=source), CHECK)["problems"]
             notes = [f"{p['sentence']} -- {p['why']}" for p in facts]
@@ -209,8 +232,13 @@ def write(title, episode=None):
     if best is None:
         raise SystemExit("The script did not come out in the right shape: " + "; ".join(problems))
     story = best[0]
+    if part == 1:  # said the same way every time, so viewers learn it
+        story["scenes"][-1]["text"] = story["scenes"][-1]["text"].rstrip() + " Part 2, tomorrow."
     script = "\n".join(s["text"] for s in story["scenes"])
     story.update(ask_json(META_PROMPT.format(title=title, script=script), META))
+    if part:
+        story["title"] = f"{story['title'].strip()} (Part {part})"
+        story["part"] = part
     # The title card wraps letter by letter, so a long one would break words; leave it out rather than break them.
     story["screen_hook"] = story.get("screen_hook", "").strip().upper()
     if len(story["screen_hook"]) > 20:
