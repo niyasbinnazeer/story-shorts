@@ -1,0 +1,61 @@
+name: Sample two-part story (test branch only)
+
+# Runs once when this test branch is pushed. Makes part 1 and part 2 of one story and sends both to the private
+# Telegram review chat. Nothing is uploaded to YouTube and nothing is committed.
+on:
+  push:
+    branches: [lantern-one-a-day-sample]
+
+permissions:
+  contents: read
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_REVIEW_CHAT_ID: ${{ secrets.TELEGRAM_REVIEW_CHAT_ID }}
+      GEMINI_MODEL: gemini-3.1-flash-lite
+      COMPOSER_DIR: ${{ github.workspace }}/openmontage/remotion-composer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Fetch the video renderer (pinned version)
+        run: |
+          git clone https://github.com/OpenMontageInc/OpenMontage.git openmontage
+          git -C openmontage checkout 816c0f8
+          cd openmontage/remotion-composer && npm install --no-audit --no-fund
+      - run: pip install -r requirements.txt
+      - name: Check that the second run of a day stops
+        run: |
+          python -c "import json,datetime; json.dump({'X': f'outbox/{datetime.date.today()}-x'}, open('/tmp/h.json','w'))"
+          cp history.json /tmp/real.json && cp /tmp/h.json history.json
+          python make.py | grep "already made"
+          cp /tmp/real.json history.json
+      - run: python make.py "Franklin's lost expedition" 1
+      - name: Send part 1 to Telegram
+        env:
+          NOTIFY_LEAD: "SAMPLE part 1, not on YouTube"
+        run: python notify.py
+      - run: python make.py "Franklin's lost expedition" 2
+      - name: Send part 2 to Telegram
+        env:
+          NOTIFY_LEAD: "SAMPLE part 2, not on YouTube"
+        run: python notify.py
+      - run: cat outbox/*/review.txt outbox/*/title.txt outbox/*/description.txt parts.json
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: sample-two-part
+          path: outbox/
+          retention-days: 14
