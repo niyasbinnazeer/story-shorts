@@ -26,12 +26,13 @@ run("pip install -q -r /kaggle/working/reqs.txt gradio==5.29.0")
 
 # A speed-up add-on (open source, made for this model) lets it finish in a few steps with no extra guidance passes.
 lora = "lightx2v_i2v_480p_rank64.safetensors"
-os.makedirs(f"{wgp}/loras", exist_ok=True)
+loras = "/tmp/loras"  # handed to the program as both of its Wan add-on folders
+os.makedirs(loras, exist_ok=True)
 for url in ("https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/Lightx2v/"
             "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
             "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/"
             "Wan21_I2V_14B_lightx2v_cfg_step_distill_lora_rank64.safetensors"):
-    if subprocess.run(f"wget -q -O {wgp}/loras/{lora} {url}", shell=True).returncode == 0:
+    if subprocess.run(f"wget -q -O {loras}/{lora} {url}", shell=True).returncode == 0:
         print("Downloaded the speed-up add-on from", url, flush=True)
         break
 else:
@@ -57,10 +58,20 @@ if lora:
                      "activated_loras": [lora], "loras_multipliers": "1"})
 else:
     settings["num_inference_steps"] = 10
+flags = (f"--fp16 --attention sdpa --profile 4 --output-dir {out} --verbose 1 "
+         f"--lora-dir {loras} --lora-dir-i2v {loras}")
 json.dump(settings, open("/kaggle/working/settings.json", "w"), indent=2)
 print("Settings:", json.dumps(settings), flush=True)
-flags = f"--fp16 --attention sdpa --profile 4 --output-dir {out} --verbose 1"
-run(f"python wgp.py --process /kaggle/working/settings.json --dry-run {flags}", cwd=wgp)
+check = f"python wgp.py --process /kaggle/working/settings.json --dry-run {flags}"
+if lora and subprocess.run(check, shell=True, cwd=wgp).returncode:
+    # The program would not take the add-on, so make the clip without it rather than stopping.
+    print("The program did not accept the speed-up add-on, so this run uses 10 normal steps.", flush=True)
+    for key in ("guidance_scale", "audio_guidance_scale", "activated_loras", "loras_multipliers"):
+        settings.pop(key)
+    settings["num_inference_steps"] = 10
+    json.dump(settings, open("/kaggle/working/settings.json", "w"), indent=2)
+    print("Settings:", json.dumps(settings), flush=True)
+run(check, cwd=wgp)
 # The program can stay open after saving the video, so watch for the file and close the program once it is saved.
 job = subprocess.Popen(f"exec python wgp.py --process /kaggle/working/settings.json {flags}", shell=True, cwd=wgp)
 found, sizes = [], {}
