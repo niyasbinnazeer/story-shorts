@@ -24,6 +24,20 @@ reqs = [l for l in open(f"{wgp}/requirements.txt").read().splitlines()
 open("/kaggle/working/reqs.txt", "w").write("\n".join(reqs))
 run("pip install -q -r /kaggle/working/reqs.txt gradio==5.29.0")
 
+# A speed-up add-on (open source, made for this model) lets it finish in a few steps with no extra guidance passes.
+lora = "lightx2v_i2v_480p_rank64.safetensors"
+os.makedirs(f"{wgp}/loras", exist_ok=True)
+for url in ("https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/Lightx2v/"
+            "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
+            "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/"
+            "Wan21_I2V_14B_lightx2v_cfg_step_distill_lora_rank64.safetensors"):
+    if subprocess.run(f"wget -q -O {wgp}/loras/{lora} {url}", shell=True).returncode == 0:
+        print("Downloaded the speed-up add-on from", url, flush=True)
+        break
+else:
+    lora = None
+    print("The speed-up add-on could not be downloaded, so this run uses 10 normal steps.", flush=True)
+
 settings = {
     "model_type": "infinitetalk",
     "prompt": ("A hooded storyteller holds a glowing brass lantern and speaks to the camera, gesturing slowly with his "
@@ -44,6 +58,7 @@ if lora:
 else:
     settings["num_inference_steps"] = 10
 json.dump(settings, open("/kaggle/working/settings.json", "w"), indent=2)
+print("Settings:", json.dumps(settings), flush=True)
 flags = f"--fp16 --attention sdpa --profile 4 --output-dir {out} --verbose 1"
 run(f"python wgp.py --process /kaggle/working/settings.json --dry-run {flags}", cwd=wgp)
 # The program can stay open after saving the video, so watch for the file and close the program once it is saved.
