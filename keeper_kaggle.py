@@ -10,7 +10,8 @@ from web import post_form
 
 LINE = "Six tonnes of iron. Sixteen hundred years of rain. And still, almost no rust."
 USER = os.environ.get("KAGGLE_USERNAME", "")
-DATASET, KERNEL = f"{USER}/lantern-keeper-inputs", f"{USER}/lantern-keeper-talk"
+SLUG = "lantern-keeper-talk-2"  # a fresh notebook: Kaggle left every run of the first one queued from Dec 20 evening
+DATASET, KERNEL = f"{USER}/lantern-keeper-inputs", f"{USER}/{SLUG}"
 WORK = ROOT / "outbox" / "kaggle"
 
 
@@ -56,7 +57,7 @@ def main():
         time.sleep(10)
     shutil.copy(ROOT / "kaggle" / "keeper_kernel.py", code / "keeper_kernel.py")
     (code / "kernel-metadata.json").write_text(json.dumps({
-        "id": KERNEL, "title": "lantern-keeper-talk", "code_file": "keeper_kernel.py", "language": "python",
+        "id": KERNEL, "title": SLUG, "code_file": "keeper_kernel.py", "language": "python",
         "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
         "machine_shape": "NvidiaTeslaT4", "dataset_sources": [DATASET]}))
     pushed = kaggle("kernels", "push", "-p", str(code))
