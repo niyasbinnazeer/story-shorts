@@ -28,6 +28,8 @@ def main():
         print("KAGGLE_USERNAME and KAGGLE_KEY (or KAGGLE_API_TOKEN) are not set yet; nothing to do.")
         return
     subprocess.run(["kaggle", "quota"])  # this week's GPU hours used and left
+    if os.environ.get("KAGGLE_FOLLOW") in ("cputest", "gputest"):
+        return tiny_test(os.environ["KAGGLE_FOLLOW"] == "gputest")
     earlier = kaggle("kernels", "status", KERNEL, check=False).lower()
     if os.environ.get("KAGGLE_FOLLOW") == "1":  # a check on the run already on Kaggle: never start a new one
         if "queued" in earlier:  # still waiting for a GPU: say so and stop, so each check costs only a minute or two
@@ -72,6 +74,28 @@ def main():
         print("Sent to Kaggle; status now:", status.strip())
         return
     follow(status)
+
+
+def tiny_test(gpu):
+    """A one-line notebook, to see whether Kaggle starts any run on this account, with or without a GPU."""
+    slug = "lantern-gpu-test" if gpu else "lantern-cpu-test"
+    code = WORK / slug
+    code.mkdir(parents=True, exist_ok=True)
+    (code / "test.py").write_text("import subprocess\nprint(subprocess.run(['nvidia-smi'], capture_output=True, text=True).stdout or 'no GPU')\n")
+    (code / "kernel-metadata.json").write_text(json.dumps({
+        "id": f"{USER}/{slug}", "title": slug, "code_file": "test.py", "language": "python", "kernel_type": "script",
+        "is_private": True, "enable_gpu": gpu, "enable_internet": False,
+        **({"machine_shape": "NvidiaTeslaT4"} if gpu else {})}))
+    print(kaggle("kernels", "push", "-p", str(code), check=False).strip())
+    for minute in range(10):
+        time.sleep(60)
+        status = kaggle("kernels", "status", f"{USER}/{slug}", check=False).strip()
+        print(f"after {minute + 1} min:", status, flush=True)
+        if "complete" in status.lower() or "error" in status.lower():
+            kaggle("kernels", "output", f"{USER}/{slug}", "-p", str(code / "out"), check=False)
+            for log in (code / "out").glob("*.log"):
+                print(log.read_text(errors="replace")[-1500:])
+            return
 
 
 def follow(status):
