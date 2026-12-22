@@ -8,7 +8,7 @@ plus GEMINI_API_KEY (the voice line) and TELEGRAM_BOT_TOKEN / TELEGRAM_REVIEW_CH
 """
 import modal
 
-GPU = "T4"  # Modal refused L4 until a payment method is added; T4 is the card Kaggle ran this on
+GPU = "L4"  # 24 GB; Modal allows GPUs only once a payment method is on the account
 WGP_COMMIT = "16396dd"  # the WanGP version whose code was read for these settings
 LINE = "Six tonnes of iron. Sixteen hundred years of rain. And still, almost no rust."
 PROMPT = ("A hooded storyteller holds a glowing brass lantern and speaks to the camera, gesturing slowly with his "
