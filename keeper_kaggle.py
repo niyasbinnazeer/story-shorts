@@ -29,6 +29,9 @@ def main():
     subprocess.run(["kaggle", "quota"])  # this week's GPU hours used and left
     earlier = kaggle("kernels", "status", KERNEL, check=False).lower()
     if os.environ.get("KAGGLE_FOLLOW") == "1":  # a check on the run already on Kaggle: never start a new one
+        if "queued" in earlier:  # still waiting for a GPU: say so and stop, so each check costs only a minute or two
+            print("Still queued on Kaggle:", earlier.strip())
+            return
         print("Following the notebook run already on Kaggle.")
         return follow(earlier)
     for _ in range(20):  # let a run that is still being stopped finish stopping before sending a new one
