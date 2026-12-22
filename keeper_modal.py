@@ -36,7 +36,23 @@ image = (
 )
 
 
-@app.function(image=image, gpu="L4", cpu=4, memory=40960, timeout=2 * 3600,
+@app.function(image=image, gpu="L4", cpu=2, memory=32768, timeout=600)
+def check() -> str:
+    """A one-minute look before the real run: the GPU, PyTorch on it, the speed-up add-on and WanGP starting."""
+    import subprocess
+    steps = ["nvidia-smi --query-gpu=name,memory.total --format=csv",
+             "python -c \"import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available(), "
+             "torch.cuda.get_device_name(0))\"",
+             f"ls -la {LORA}", "free -g", "cd /root/Wan2GP && git log --oneline -1 && python wgp.py --help | head -5"]
+    report = []
+    for step in steps:
+        done = subprocess.run(step, shell=True, capture_output=True, text=True)
+        report.append(f"$ {step}\n{done.stdout}{done.stderr}(exit {done.returncode})")
+    return "\n".join(report)
+
+
+# Memory and cores sized like Kaggle's free machine (29 GB of memory), which loaded this model.
+@app.function(image=image, gpu="L4", cpu=2, memory=32768, timeout=2 * 3600,
               volumes={"/root/Wan2GP/ckpts": ckpts})
 def talk(picture: bytes, voice: bytes) -> bytes:
     import glob, json, os, subprocess, time
@@ -87,7 +103,10 @@ def talk(picture: bytes, voice: bytes) -> bytes:
 
 
 @app.local_entrypoint()
-def main():
+def main(only_check: bool = False):
+    if only_check:
+        print(check.remote())
+        return
     import pathlib, sys
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # the repo's own modules, on GitHub's runner
     from config import ROOT, VOICE, env

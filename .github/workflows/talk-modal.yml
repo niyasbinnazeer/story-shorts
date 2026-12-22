@@ -2,6 +2,10 @@ name: Talking keeper on Modal (test branch only)
 
 on:
   workflow_dispatch:
+    inputs:
+      check:
+        description: "1 = only the one-minute check of the GPU and the program; 0 = make the clip"
+        default: "1"
   push:  # only when this file changes, so GitHub lists the workflow for manual starts
     branches: [lantern-talk-sample]
     paths: [.github/workflows/talk-modal.yml]
@@ -27,7 +31,7 @@ jobs:
       - run: pip install modal==1.7.1
       - name: Check the Modal keys are set
         run: test -n "$MODAL_TOKEN_ID" && test -n "$MODAL_TOKEN_SECRET" || (echo "MODAL_TOKEN_ID and MODAL_TOKEN_SECRET are not set yet." && exit 1)
-      - run: modal run keeper_modal.py
+      - run: modal run keeper_modal.py ${{ inputs.check != '0' && '--only-check' || '' }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
