@@ -2,6 +2,9 @@ name: Talking keeper on Modal (test branch only)
 
 on:
   workflow_dispatch:
+  push:  # only when this file changes, so GitHub lists the workflow for manual starts
+    branches: [lantern-talk-sample]
+    paths: [.github/workflows/talk-modal.yml]
 
 permissions:
   contents: read
