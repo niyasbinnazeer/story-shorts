@@ -8,6 +8,7 @@ plus GEMINI_API_KEY (the voice line) and TELEGRAM_BOT_TOKEN / TELEGRAM_REVIEW_CH
 """
 import modal
 
+GPU = "T4"  # Modal refused L4 until a payment method is added; T4 is the card Kaggle ran this on
 WGP_COMMIT = "16396dd"  # the WanGP version whose code was read for these settings
 LINE = "Six tonnes of iron. Sixteen hundred years of rain. And still, almost no rust."
 PROMPT = ("A hooded storyteller holds a glowing brass lantern and speaks to the camera, gesturing slowly with his "
@@ -36,7 +37,7 @@ image = (
 )
 
 
-@app.function(image=image, gpu="L4", cpu=2, memory=32768, timeout=600)
+@app.function(image=image, gpu=GPU, cpu=2, memory=32768, timeout=600)
 def check() -> str:
     """A one-minute look before the real run: the GPU, PyTorch on it, the speed-up add-on and WanGP starting."""
     import subprocess
@@ -52,7 +53,7 @@ def check() -> str:
 
 
 # Memory and cores sized like Kaggle's free machine (29 GB of memory), which loaded this model.
-@app.function(image=image, gpu="L4", cpu=2, memory=32768, timeout=2 * 3600,
+@app.function(image=image, gpu=GPU, cpu=2, memory=32768, timeout=2 * 3600,
               volumes={"/root/Wan2GP/ckpts": ckpts})
 def talk(picture: bytes, voice: bytes) -> bytes:
     import glob, json, os, subprocess, time
