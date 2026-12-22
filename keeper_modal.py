@@ -8,7 +8,7 @@ plus GEMINI_API_KEY (the voice line) and TELEGRAM_BOT_TOKEN / TELEGRAM_REVIEW_CH
 """
 import modal
 
-GPU = "L4"  # 24 GB; Modal allows GPUs only once a payment method is on the account
+GPU = ["L4", "A10", "T4"]  # the first of these that Modal has free; Modal allows GPUs only with a payment method
 WGP_COMMIT = "16396dd"  # the WanGP version whose code was read for these settings
 LINE = "Six tonnes of iron. Sixteen hundred years of rain. And still, almost no rust."
 PROMPT = ("A hooded storyteller holds a glowing brass lantern and speaks to the camera, gesturing slowly with his "
@@ -37,10 +37,18 @@ image = (
 )
 
 
+@app.function(image=image, cpu=1, memory=1024, timeout=120)
+def probe() -> str:
+    """No GPU: shows whether Modal starts a machine with this program at all."""
+    import platform
+    return f"plain machine started: {platform.node()}"
+
+
 @app.function(image=image, gpu=GPU, cpu=2, memory=32768, timeout=600)
 def check() -> str:
     """A one-minute look before the real run: the GPU, PyTorch on it, the speed-up add-on and WanGP starting."""
     import subprocess
+    print("GPU machine started", flush=True)
     steps = ["nvidia-smi --query-gpu=name,memory.total --format=csv",
              "python -c \"import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available(), "
              "torch.cuda.get_device_name(0))\"",
@@ -106,7 +114,11 @@ def talk(picture: bytes, voice: bytes) -> bytes:
 @app.local_entrypoint()
 def main(only_check: bool = False):
     if only_check:
-        print(check.remote())
+        import time
+        start = time.time()
+        print(probe.remote(), f"after {time.time() - start:.0f} s", flush=True)
+        start = time.time()
+        print(check.remote(), f"\nGPU check returned after {time.time() - start:.0f} s", flush=True)
         return
     import pathlib, sys
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # the repo's own modules, on GitHub's runner
