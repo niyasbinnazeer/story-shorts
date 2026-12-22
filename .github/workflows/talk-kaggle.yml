@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       follow:
-        description: "1 = only follow the run already on Kaggle, never start a new one"
+        description: "1 = only follow the run already on Kaggle; push = send a new run and stop; 0 = send and follow"
         default: "1"
 
 permissions:

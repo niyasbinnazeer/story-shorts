@@ -32,7 +32,7 @@ def main():
         print("Following the notebook run already on Kaggle.")
         return follow(earlier)
     for _ in range(20):  # let a run that is still being stopped finish stopping before sending a new one
-        if "acknowledged" not in earlier and "running" not in earlier and "queued" not in earlier:
+        if "requested" not in earlier and "running" not in earlier and "queued" not in earlier:  # cancel_acknowledged means fully stopped
             break
         time.sleep(30)
         earlier = kaggle("kernels", "status", KERNEL, check=False).lower()
@@ -64,6 +64,9 @@ def main():
         status = kaggle("kernels", "status", KERNEL, check=False).lower()
         if "running" in status or "queued" in status:
             break
+    if os.environ.get("KAGGLE_FOLLOW") == "push":  # send only; later short checks with follow=1 save GitHub minutes
+        print("Sent to Kaggle; status now:", status.strip())
+        return
     follow(status)
 
 
