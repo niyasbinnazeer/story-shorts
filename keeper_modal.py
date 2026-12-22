@@ -10,7 +10,9 @@ import modal
 
 GPU = ["L4", "A10", "T4"]  # the first of these that Modal has free; Modal allows GPUs only with a payment method
 WGP_COMMIT = "16396dd"  # the WanGP version whose code was read for these settings
-LINE = "Six tonnes of iron. Sixteen hundred years of rain. And still, almost no rust."
+LINE = ("Six tonnes of iron. Sixteen hundred years of rain. And still, almost no rust. "
+        "In Delhi, a pillar has stood since the fifth century, and nobody alive has ever seen it stained. "
+        "Tonight, the lantern finds out why.")
 PROMPT = ("A hooded storyteller holds a glowing brass lantern and speaks to the camera, gesturing slowly with his "
           "free hand, the flame flickering, cloak moving slightly, night, cinematic painting")
 LORA = "/root/loras/lightx2v_i2v_480p_rank64.safetensors"
@@ -63,7 +65,7 @@ def check() -> str:
 # Memory and cores sized like Kaggle's free machine (29 GB of memory), which loaded this model.
 @app.function(image=image, gpu=GPU, cpu=2, memory=32768, timeout=2 * 3600,
               volumes={"/root/Wan2GP/ckpts": ckpts})
-def talk(picture: bytes, voice: bytes) -> bytes:
+def talk(picture: bytes, voice: bytes, seconds: int) -> bytes:
     import glob, json, os, subprocess, time
 
     wgp, work, out = "/root/Wan2GP", "/root/work", "/root/work/out"
@@ -76,7 +78,9 @@ def talk(picture: bytes, voice: bytes) -> bytes:
         "model_type": "infinitetalk", "prompt": PROMPT,
         "image_prompt_type": "S", "image_start": f"{work}/keeper.png", "image_refs": [f"{work}/keeper.png"],
         "audio_prompt_type": "A", "audio_guide": f"{work}/line.wav",
-        "resolution": "480x832", "video_length": 81, "sliding_window_size": 81, "seed": 7,
+        "resolution": "480x832", "seed": 7,
+        # As long as the voice line: WanGP turns "Ns" into frames and makes it in 81-frame windows that overlap.
+        "video_length": f"{seconds}s", "sliding_window_size": 81,
     }
     fast = {"activated_loras": [LORA], "loras_multipliers": "1", "num_inference_steps": 4, "guidance_phases": 1,
             "guidance_scale": 1, "alt_guidance_scale": 1, "audio_guidance_scale": 1}
@@ -94,11 +98,22 @@ def talk(picture: bytes, voice: bytes) -> bytes:
             raise SystemExit("WanGP refused the settings.")
     # WanGP can stay open after saving the video, so watch for the file and close it once the file stops growing.
     job = subprocess.Popen(f"exec python wgp.py --process {work}/settings.json {flags}", shell=True, cwd=wgp)
+    def length(path):  # seconds of video in a saved file, 0 if it cannot be read yet
+        done = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                              capture_output=True, text=True)
+        try:
+            return float(done.stdout.strip())
+        except ValueError:
+            return 0.0
+
     sizes = {}
     while True:
         time.sleep(20)
         found = sorted(glob.glob(f"{out}/**/*.mp4", recursive=True), key=os.path.getmtime)
-        if found and sizes.get(found[-1]) == os.path.getsize(found[-1]) > 0:
+        # Take the video only once it has stopped growing and covers the whole voice line, or once WanGP has exited,
+        # so a part saved after the first 81-frame window is never mistaken for the finished clip.
+        if found and sizes.get(found[-1]) == os.path.getsize(found[-1]) > 0 and (
+                length(found[-1]) >= seconds - 1.5 or job.poll() is not None):
             break
         if found:
             sizes[found[-1]] = os.path.getsize(found[-1])
@@ -129,8 +144,13 @@ def main(only_check: bool = False):
     work = ROOT / "outbox" / "modal"
     work.mkdir(parents=True, exist_ok=True)
     speak(LINE, VOICE, work / "line.wav")
+    import math, wave
+    with wave.open(str(work / "line.wav")) as w:
+        seconds = math.ceil(w.getnframes() / w.getframerate())
+    print(f"Voice line: {seconds} s", flush=True)
     clip = work / "talking-keeper.mp4"
-    clip.write_bytes(talk.remote((ROOT / "channel" / "keeper.png").read_bytes(), (work / "line.wav").read_bytes()))
+    clip.write_bytes(talk.remote((ROOT / "channel" / "keeper.png").read_bytes(), (work / "line.wav").read_bytes(),
+                                 seconds))
     token, chat = env("TELEGRAM_BOT_TOKEN", ""), env("TELEGRAM_REVIEW_CHAT_ID", "")
     if token and chat.isdigit():
         post_form(f"https://api.telegram.org/bot{token}/sendVideo",
