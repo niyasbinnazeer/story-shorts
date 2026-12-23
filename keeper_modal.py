@@ -16,7 +16,7 @@ LINES = {
            "Tonight, the lantern finds out why."),
     "hi": ("छह टन लोहा। सोलह सौ साल की बारिश। और फिर भी, लगभग कोई ज़ंग नहीं। "
            "दिल्ली में एक स्तंभ पाँचवीं सदी से खड़ा है, और आज जीवित किसी भी इंसान ने उस पर कभी दाग़ नहीं देखा। "
-           "आज रात, लालटेन इसका राज़ खोलेगी।"),
+           "आज रात, लैंटर्न खोलेगा इसका राज़।"  # the channel's name, Lantern, said as it is, not the Hindi word for a lamp),
 }
 PROMPT = ("A hooded storyteller holds a glowing brass lantern and speaks to the camera, gesturing slowly with his "
           "free hand, the flame flickering, cloak moving slightly, night, cinematic painting")
