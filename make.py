@@ -10,7 +10,7 @@ import json, os, re, shutil, sys, time, wave
 from datetime import date
 
 import media, photos, writer
-from config import COMPOSER, MUSIC, ROOT, VOICE
+from config import COMPOSER, KEEPER_TALKS, LANGUAGE, MUSIC, ROOT, VOICE, env
 from gemini import speak
 from listing import write_listing
 
@@ -70,6 +70,37 @@ def skip():
             out.write("skipped=true\n")
 
 
+def keeper_speaks(cuts, scenes, voice, keeper, work, public, slug, step):
+    """Swaps the keeper's still pictures for clips of him speaking those words. Returns how he appears, for review.
+    If Modal fails, the still pictures stay, so the day's video still goes out."""
+    names = {f"{slug}/s01.png", f"{slug}/s{len(scenes):02}b.png"}
+    mine = [cut for cut in cuts if cut.get("images", [""])[0] in names]
+    if not mine:
+        return "still picture (no keeper picture in the cuts)"
+    step(f"the keeper speaks {len(mine)} parts (Modal GPU)")
+    try:
+        import keeper_talk
+        clips = keeper_talk.clips(voice, keeper, [(c["in_seconds"], c["out_seconds"]) for c in mine], work)
+    except Exception as error:
+        print("The talking keeper failed, so he stays a still picture:", repr(error), flush=True)
+        return f"still picture (talking failed: {error})"[:200]
+    swapped = 0
+    for k, (cut, clip) in enumerate(zip(mine, clips)):
+        length = media.duration(clip)
+        if length < cut["out_seconds"] - cut["in_seconds"] - 0.05:  # a short clip would leave an empty end
+            print(f"Keeper clip {k} is {length:.2f} s, shorter than its {cut['out_seconds'] - cut['in_seconds']:.2f} s",
+                  flush=True)
+            continue
+        shutil.copy(clip, public / clip.name)
+        for unused in ("type", "images", "animation", "particles", "particleColor", "particleCount",
+                       "particleIntensity"):
+            cut.pop(unused, None)
+        cut.update({"source": f"{slug}/{clip.name}", "source_in_seconds": 0,
+                    "transition_in": "cut", "transition_out": "cut"})
+        swapped += 1
+    return "talking" if swapped == len(mine) else f"talking in {swapped} of {len(mine)} parts"
+
+
 def make(title, done, part=None):
     started = time.time()
     slug = re.sub(r"[^a-z0-9]+", "-", key(title, part).lower()).strip("-")
@@ -97,7 +128,12 @@ def make(title, done, part=None):
         story_file.write_text(json.dumps(story, indent=2))
     # The hooded Lantern Keeper opens and closes every video when channel/keeper.png exists.
     keeper = ROOT / "channel" / "keeper.png"
+    # When he talks, he speaks the whole first sentence to the viewer and the second half of the last one.
+    talks = KEEPER_TALKS and keeper.exists() and bool(env("MODAL_TOKEN_ID", ""))
+    keeper_note = "talking" if talks else "still picture"
     if keeper.exists():
+        if talks:
+            scenes[0].pop("detail", None)
         scenes[0]["camera"] = "zoom-in"
         scenes[-1]["detail"] = scenes[-1].get("detail") or "keeper"
         scenes[-1]["detail_camera"] = "zoom-out"
@@ -115,7 +151,9 @@ def make(title, done, part=None):
         step("timing captions")
         captions, cuts, matched, heard_differently = media.captions_and_cuts(
             scenes, media.transcribe(voice), total, slug)
-        if matched >= 0.97:
+        # Hindi is written down less uniformly (the same sound can be spelled two ways), so its bar is lower; it
+        # still catches a skipped or changed sentence.
+        if matched >= (0.97 if LANGUAGE == "en" else 0.85):
             break
         step(f"only {matched:.0%} of the script matched: " + "; ".join(heard_differently))
         raw_voice.replace(work / f"narration_rejected_{take}.wav")
@@ -143,27 +181,35 @@ def make(title, done, part=None):
             shutil.copy(out, public / out.name)
             images.append(out)
 
+    # The last picture stays up through the closing music, so the video never ends on the renderer's empty background.
+    # A hair under the whole frame, because the renderer rounds the video's length up and float maths can tip it over.
+    cuts[-1]["out_seconds"] = round(media.on_frame(total + 0.6) - 0.0001, 4)
+    if talks:
+        keeper_note = keeper_speaks(cuts, scenes, voice, keeper, work, public, slug, step)
+
     step("music and render")
     media.music_bed(voice, MUSIC, total + 0.6, public / "music.wav")
     box = ROOT / "outbox" / f"{date.today()}-{slug}"
     box.mkdir(parents=True, exist_ok=True)
-    # The strangest fact in big letters over the first 2 seconds, for viewers scrolling with the sound off.
+    # The strangest fact in big letters over the first 2 seconds, for viewers scrolling with the sound off. Not while
+    # the keeper speaks (he is the hook then), and not in Hindi, whose letters the title card splits apart.
     overlays = [{"type": "hero_title", "text": story["screen_hook"], "accentColor": "#F5B041", "in_seconds": 0,
-                 "out_seconds": round(min(2.4, cuts[0]["out_seconds"]), 3)}] if story.get("screen_hook") else []
-    # The last picture stays up through the closing music, so the video never ends on the renderer's empty background.
-    # A hair under the whole frame, because the renderer rounds the video's length up and float maths can tip it over.
-    cuts[-1]["out_seconds"] = round(media.on_frame(total + 0.6) - 0.0001, 4)
+                 "out_seconds": round(min(2.4, cuts[0]["out_seconds"]), 3)}] \
+        if story.get("screen_hook") and keeper_note != "talking" and LANGUAGE == "en" else []
     media.render({"cuts": cuts, "overlays": overlays, "captions": captions, "tailPaddingSeconds": 0,
                   "audio": {"narration": {"src": f"{slug}/narration.wav", "volume": 1.2},
                             "music": {"src": f"{slug}/music.wav", "volume": 1.0, "loop": False}},
-                  "captionStyle": {"wordsPerPage": 5, "fontSize": 54, "bottomOffset": 360}},
+                  "captionStyle": {"wordsPerPage": 5, "fontSize": 54, "bottomOffset": 360},
+                  # The renderer's own font has no Hindi letters; Noto Sans Devanagari is installed by the workflow.
+                  **({"captionProps": {"fontFamily": "Noto Sans Devanagari, Space Grotesk, sans-serif"}}
+                     if LANGUAGE == "hi" else {})},
                  work, box / "video.mp4")
 
     media.contact_sheet(images, box / "contact.jpg")
     write_listing(box, title, story, story["source"])
     review = [f"Topic: {key(title, part)}", f"Length: {total + 0.6:.0f} s, {writer.words(story)} words, {len(images)} pictures",
               f"Screen text: {story.get('screen_hook') or 'none'}",
-              f"Captions matched: {matched:.1%}", "", "SCRIPT"] + [s["text"] for s in scenes]
+              f"Language: {LANGUAGE}", f"Keeper: {keeper_note}", f"Captions matched: {matched:.1%}", "", "SCRIPT"] + [s["text"] for s in scenes]
     review += ["", "FACT CHECK (automatic, not a guarantee)"] + (story["fact_problems"] or ["no problems reported"])
     review += ["", "MINOR NOTES (do not hold the video back)"] + (story.get("minor_notes") or ["none"])
     review += ["", "LISTEN FOR (the speech recogniser heard these differently)"] + (heard_differently or ["nothing"])

@@ -1,6 +1,7 @@
 """Turns a Wikipedia article into a scene-by-scene script, then checks the script against the article."""
 import json, re, time, urllib.error, urllib.parse, urllib.request, zlib
 
+from config import LANGUAGE
 from gemini import ask_json
 
 CAMERAS = ["zoom-in", "zoom-out", "pan-left", "pan-right", "ken-burns", "drift-up"]
@@ -49,6 +50,12 @@ WEAK_OPENERS = re.compile(r"^(have you ever|did you know|what if|imagine|welcome
 WEAK_WORDS = re.compile(r"\b(mystery|mysterious|unsolved|unexplained|lantern|subscribe)\b", re.I)
 
 
+# The same slow openers and give-away words in Hindi.
+WEAK_OPENERS_HI = re.compile(r"^(क्या आपने कभी|क्या आप जानते|सोचिए|कल्पना कीजिए|नमस्ते|नमस्कार|आज|इस वीडियो में|"
+                             r"यह कहानी|ये कहानी|लैंटर्न|लालटेन)")
+WEAK_WORDS_HI = re.compile(r"(रहस्य|रहस्यमय|रहस्यमयी|अनसुलझ|लैंटर्न|लालटेन|सब्सक्राइब)")
+SPELLED_NUMBER_HI = re.compile(r"(?<!\S)(सौ|हज़ार|हजार|लाख|करोड़|बीस|तीस|चालीस|पचास|साठ|सत्तर|अस्सी|नब्बे|ग्यारह|बारह|तेरह|"
+                               r"चौदह|पंद्रह|सोलह|सत्रह|अठारह|उन्नीस)(?!\S)")
 SPELLED_NUMBER = re.compile(r"\b(hundred|thousand|million|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|"
                             r"eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\b", re.I)
 
@@ -62,10 +69,11 @@ def hook_problems(story, title, part=None):
     found = []
     first, last = plain(story["scenes"][0]["text"]), plain(story["scenes"][-1]["text"])
     name = re.sub(r"\s*\(.*\)$", "", title).lower()
-    if WEAK_OPENERS.match(first) or first.lower().startswith(name) or first.lower().startswith("the " + name):
+    if (WEAK_OPENERS.match(first) or WEAK_OPENERS_HI.match(first) or first.lower().startswith(name)
+            or first.lower().startswith("the " + name)):
         found.append(f"scene 1 starts with a slow opener ({first[:40]!r}): start with the strange fact itself, "
                      "not the name of the topic, a greeting or a question like 'Have you ever'")
-    if WEAK_WORDS.search(first):
+    if WEAK_WORDS.search(first) or WEAK_WORDS_HI.search(first):
         found.append("scene 1 must not use the words mystery, mysterious, unsolved, unexplained, Lantern or subscribe: "
                      "show the strangeness with the fact instead")
     if "<" in story["scenes"][0]["text"]:
@@ -80,6 +88,12 @@ def hook_problems(story, title, part=None):
     return found
 
 
+# Words for about 30 seconds of narration: (fewest, aim, most). Hindi uses more, shorter words for the same time
+# (का, की, में, है), and a Hindi draft kept landing at about 83 words when held to the English 80.
+LENGTH = {"en": (60, 70, 80), "hi": (65, 80, 95)}
+SCENE_WORDS = {"en": "7 to 10", "hi": "8 to 12"}
+
+
 def shape_problems(story):
     found = []
     if len(story["scenes"]) != 8:
@@ -87,21 +101,24 @@ def shape_problems(story):
     # About 30 seconds: short Shorts are watched to the end more often, and that decides how far YouTube shows them.
     # The narration check compares the script with what the speech recogniser hears, and it writes numbers as digits:
     # "one hundred twenty nine" in a script against "129" heard was enough to fail all three takes.
-    spelled = SPELLED_NUMBER.findall(" ".join(plain(sc["text"]) for sc in story["scenes"]))
+    all_text = " ".join(plain(sc["text"]) for sc in story["scenes"])
+    spelled = SPELLED_NUMBER.findall(all_text) + SPELLED_NUMBER_HI.findall(all_text)
     if spelled:
         found.append(f"write every number as digits (like 129 or 1845), not in words: {', '.join(sorted(set(spelled)))}")
-    if not 60 <= words(story) <= 82:
+    least, target, most = LENGTH[LANGUAGE]
+    if not least <= words(story) <= most + 2:
         n = words(story)
-        found.append(f"the narration must be 60 to 80 words, not {n}: " +
-                     (f"cut about {n - 70} words by dropping the least important details" if n > 80
-                      else f"add about {70 - n} words"))
+        found.append(f"the narration must be {least} to {most} words, not {n}: " +
+                     (f"cut about {n - target} words by dropping the least important details" if n > most
+                      else f"add about {target - n} words"))
     return found
 
 
 PROMPT = """Write a YouTube Short (about 30 seconds) telling the mystery or history of "{title}".
 
 Use ONLY facts stated in the SOURCE below. Rules:
-- English, plain spoken sentences, about 70 words in total (never more than 80), exactly 8 scenes of 7 to 10 words.
+- {language}, plain spoken sentences, about {target} words in total (never more than {most}), exactly 8 scenes of
+  {scene_words} words.
   Short and fast: one fact per scene, no filler.
 - Scene 1 is the hook, spoken in the first second with nothing before it: no greeting, no channel name, no topic
   name first, no "Have you ever" or "Did you know", no "mystery" or "unsolved". Open on the single strangest concrete
@@ -196,6 +213,42 @@ SCRIPT:
 {script}
 """
 
+# For a Hindi video the listing is Hindi too; these lines are added to META_PROMPT and take priority over it.
+META_HINDI = """
+THE VIDEO IS IN HINDI. Write title, screen_hook and hook in Hindi, in Devanagari letters (not Hindi written in
+English letters), in everyday spoken Hindi. In the title only the searchable name may be in English letters, if that
+is how Indian viewers would type it; every other word of the title is in Devanagari. The title rules above still apply (the words for mystery or unsolved in Hindi, like रहस्य or अनसुलझा, are not allowed
+either). screen_hook: 2 to 4 Hindi words, at most 24 characters. hashtags: one in English letters and one in Hindi.
+tags: 3 in Hindi and 3 in English.
+"""
+
+# The title, the description's first line and the screen text must not promise more than the video says.
+LISTING_CHECK = """List every claim in the TITLE, HOOK or SCREEN TEXT below that the SCRIPT does not say: a number,
+an event, a cause or a detail that is not in the script, or one that is stronger than the script (the script says
+people left over years, the title says they vanished overnight). A fair short summary of the script is fine. If every
+claim is in the script, return an empty list. Set serious to true for every claim not in the script.
+
+TITLE: {title}
+HOOK: {hook}
+SCREEN TEXT: {screen_hook}
+
+SCRIPT:
+{script}
+"""
+
+
+def listing_problems(listing, script):
+    """What is wrong with a title, hook and screen text: a Hindi title in English letters, or a claim not in the script."""
+    problems = []
+    if LANGUAGE == "hi" and len(re.findall(r"[\u0900-\u097f]", listing.get("title", ""))) < 6:
+        problems.append("title: write it in Devanagari letters, not in English letters")
+    checked = ask_json(LISTING_CHECK.format(script=script, title=listing.get("title", ""),
+                                            hook=listing.get("hook", ""),
+                                            screen_hook=listing.get("screen_hook", "")), CHECK)["problems"]
+    problems += [f"{p['sentence']} -- {p['why']}" for p in checked]
+    return problems
+
+
 VERIFY = """You are a strict fact checker. List every sentence of the SCRIPT that states something the SOURCE does not
 support, states a theory or legend as fact, or gets a number, date or name wrong. Storytelling questions and
 atmosphere are fine. If everything is supported, return an empty list.
@@ -212,6 +265,16 @@ SOURCE:
 """
 
 
+# How the script's language is described to the writer. Hindi is everyday spoken Hindi, the way popular Hindi
+# story channels speak, so the narration sounds natural to Indian viewers.
+LANGUAGE_RULES = {
+    "en": "English",
+    "hi": ("Hindi in Devanagari script (the text field only: prompt and detail stay in English). Everyday spoken "
+           "Hindi as on popular Hindi YouTube story channels: simple, natural words, not formal or Sanskrit-heavy, "
+           "with place and people names as Indian viewers say them"),
+}
+
+
 def write(title, episode=None, part=None, previous=""):
     """Returns (story, source url, serious problems, minor notes). episode picks the opening and ending style.
     part is None for a single video, or 1 or 2 for a two-part story; previous is part 1's script, for part 2."""
@@ -221,7 +284,9 @@ def write(title, episode=None, part=None, previous=""):
     part_text = PART_1 if part == 1 else PART_2.format(previous=previous) if part == 2 else ""
     for _ in range(5):
         story = ask_json(PROMPT.format(title=title, source=source, feedback=feedback, opening=opening, ending=ending,
-                                       part=part_text), STORY)
+                                       part=part_text, language=LANGUAGE_RULES[LANGUAGE],
+                                       target=LENGTH[LANGUAGE][1], most=LENGTH[LANGUAGE][2],
+                                       scene_words=SCENE_WORDS[LANGUAGE]), STORY)
         problems = shape_problems(story)
         if not problems:
             hooks = hook_problems(story, title, part)
@@ -243,15 +308,38 @@ def write(title, episode=None, part=None, previous=""):
     story = best[0]
     if part == 1:  # said the same way every time, so viewers learn it
         # Spelled out: the speech check hears "two", and a digit here made it miss the match.
-        story["scenes"][-1]["text"] = story["scenes"][-1]["text"].rstrip() + " Part two, tomorrow."
+        story["scenes"][-1]["text"] = story["scenes"][-1]["text"].rstrip() + (
+            " Part two, tomorrow." if LANGUAGE == "en" else " दूसरा भाग, कल।")
     script = "\n".join(s["text"] for s in story["scenes"])
-    story.update(ask_json(META_PROMPT.format(title=title, script=script), META))
+    meta = META_PROMPT.format(title=title, script=script)
+    if LANGUAGE == "hi":
+        meta += META_HINDI
+    last, best_listing = None, None
+    for _ in range(3):
+        listing = ask_json(meta + feedback_for_listing(last), META)
+        problems = listing_problems(listing, script)
+        last = (listing, problems)
+        if best_listing is None or len(problems) < len(best_listing[1]):
+            best_listing = last
+        if not problems:
+            break
+    story.update(best_listing[0])
+    listing_notes = [f"listing: {p}" for p in best_listing[1]]
     if part:
-        story["title"] = f"{story['title'].strip()} (Part {part})"
+        story["title"] = f"{story['title'].strip()} ({'Part' if LANGUAGE == 'en' else 'भाग'} {part})"
         story["part"] = part
     # The title card wraps letter by letter, so a long one would break words; leave it out rather than break them.
     story["screen_hook"] = story.get("screen_hook", "").strip().upper()
-    if len(story["screen_hook"]) > 20:
+    if len(story["screen_hook"]) > (20 if LANGUAGE == "en" else 26):  # Hindi vowel signs count as characters
         story["screen_hook"] = ""
     # Only serious problems hold a video back; the rest are listed as notes.
-    return story, url, best[2], [f"hook: {h}" for h in best[3]] + [n for n in best[1] if n not in best[2]]
+    return story, url, best[2], ([f"hook: {h}" for h in best[3]] + [n for n in best[1] if n not in best[2]]
+                                 + listing_notes)
+
+
+def feedback_for_listing(last):
+    """The previous listing and what was wrong with it, so the next try fixes only that."""
+    if last is None:
+        return ""
+    return ("\nYour previous attempt is below. Fix these problems and keep the rest:\n- " + "\n- ".join(last[1])
+            + "\nPREVIOUS ATTEMPT:\n" + json.dumps(last[0], ensure_ascii=False))

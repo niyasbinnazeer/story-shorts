@@ -6,7 +6,7 @@
 import base64, hashlib, json, os, secrets, sys, urllib.error, urllib.parse, urllib.request, webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from config import ROOT, env
+from config import LANGUAGE, ROOT, env
 
 CHANNEL_ID = "UCseEl5vA0ZwYtC62YR1bEAA"  # Unsolved by Lantern: nothing is uploaded anywhere else
 CLIENT_FILE = ROOT / "../Automated Youtube Shorts/client_secrets.json"
@@ -113,7 +113,7 @@ def upload(box=None, publish_at=None):
     description = clean("description.txt")
     body = {"snippet": {"title": clean("title.txt")[:100], "description": description[:4900], "categoryId": "27",
                         "tags": tags,
-                        "defaultLanguage": "en", "defaultAudioLanguage": "en"},
+                        "defaultLanguage": LANGUAGE, "defaultAudioLanguage": LANGUAGE},
             "status": {"privacyStatus": visibility, "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
     try:  # titles and descriptions in Hindi, Tamil, Malayalam and Spanish; the upload goes ahead without them if this fails
         import localize
