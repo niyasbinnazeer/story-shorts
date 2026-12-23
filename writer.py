@@ -215,12 +215,39 @@ SCRIPT:
 
 # For a Hindi video the listing is Hindi too; these lines are added to META_PROMPT and take priority over it.
 META_HINDI = """
-THE VIDEO IS IN HINDI. Write title, screen_hook and hook in Hindi (Devanagari), in everyday spoken Hindi. In the
-title, the searchable name may be in Devanagari or in English letters, whichever Indian viewers would type, and the
-title rules above still apply (the words for mystery or unsolved in Hindi, like रहस्य or अनसुलझा, are not allowed
+THE VIDEO IS IN HINDI. Write title, screen_hook and hook in Hindi, in Devanagari letters (not Hindi written in
+English letters), in everyday spoken Hindi. In the title only the searchable name may be in English letters, if that
+is how Indian viewers would type it; every other word of the title is in Devanagari. The title rules above still apply (the words for mystery or unsolved in Hindi, like रहस्य or अनसुलझा, are not allowed
 either). screen_hook: 2 to 4 Hindi words, at most 24 characters. hashtags: one in English letters and one in Hindi.
 tags: 3 in Hindi and 3 in English.
 """
+
+# The title, the description's first line and the screen text must not promise more than the video says.
+LISTING_CHECK = """List every claim in the TITLE, HOOK or SCREEN TEXT below that the SCRIPT does not say: a number,
+an event, a cause or a detail that is not in the script, or one that is stronger than the script (the script says
+people left over years, the title says they vanished overnight). A fair short summary of the script is fine. If every
+claim is in the script, return an empty list. Set serious to true for every claim not in the script.
+
+TITLE: {title}
+HOOK: {hook}
+SCREEN TEXT: {screen_hook}
+
+SCRIPT:
+{script}
+"""
+
+
+def listing_problems(listing, script):
+    """What is wrong with a title, hook and screen text: a Hindi title in English letters, or a claim not in the script."""
+    problems = []
+    if LANGUAGE == "hi" and len(re.findall(r"[\u0900-\u097f]", listing.get("title", ""))) < 6:
+        problems.append("title: write it in Devanagari letters, not in English letters")
+    checked = ask_json(LISTING_CHECK.format(script=script, title=listing.get("title", ""),
+                                            hook=listing.get("hook", ""),
+                                            screen_hook=listing.get("screen_hook", "")), CHECK)["problems"]
+    problems += [f"{p['sentence']} -- {p['why']}" for p in checked]
+    return problems
+
 
 VERIFY = """You are a strict fact checker. List every sentence of the SCRIPT that states something the SOURCE does not
 support, states a theory or legend as fact, or gets a number, date or name wrong. Storytelling questions and
@@ -287,7 +314,17 @@ def write(title, episode=None, part=None, previous=""):
     meta = META_PROMPT.format(title=title, script=script)
     if LANGUAGE == "hi":
         meta += META_HINDI
-    story.update(ask_json(meta, META))
+    last, best_listing = None, None
+    for _ in range(3):
+        listing = ask_json(meta + feedback_for_listing(last), META)
+        problems = listing_problems(listing, script)
+        last = (listing, problems)
+        if best_listing is None or len(problems) < len(best_listing[1]):
+            best_listing = last
+        if not problems:
+            break
+    story.update(best_listing[0])
+    listing_notes = [f"listing: {p}" for p in best_listing[1]]
     if part:
         story["title"] = f"{story['title'].strip()} ({'Part' if LANGUAGE == 'en' else 'भाग'} {part})"
         story["part"] = part
@@ -296,4 +333,13 @@ def write(title, episode=None, part=None, previous=""):
     if len(story["screen_hook"]) > (20 if LANGUAGE == "en" else 26):  # Hindi vowel signs count as characters
         story["screen_hook"] = ""
     # Only serious problems hold a video back; the rest are listed as notes.
-    return story, url, best[2], [f"hook: {h}" for h in best[3]] + [n for n in best[1] if n not in best[2]]
+    return story, url, best[2], ([f"hook: {h}" for h in best[3]] + [n for n in best[1] if n not in best[2]]
+                                 + listing_notes)
+
+
+def feedback_for_listing(last):
+    """The previous listing and what was wrong with it, so the next try fixes only that."""
+    if last is None:
+        return ""
+    return ("\nYour previous attempt is below. Fix these problems and keep the rest:\n- " + "\n- ".join(last[1])
+            + "\nPREVIOUS ATTEMPT:\n" + json.dumps(last[0], ensure_ascii=False))

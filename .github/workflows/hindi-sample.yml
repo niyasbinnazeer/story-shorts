@@ -1,6 +1,6 @@
 name: Sample Hindi story (test branch only)
 
-# Runs when this test branch is pushed. Makes one story in Hindi and sends it to the private Telegram review chat.
+# Runs when this test branch is pushed. Makes one story in Hindi, with the keeper speaking (Modal GPU), and sends it to the private Telegram review chat.
 # Nothing is uploaded to YouTube and nothing is committed.
 on:
   push:
@@ -16,6 +16,9 @@ jobs:
     timeout-minutes: 90
     env:
       STORY_LANGUAGE: hi
+      STORY_KEEPER_TALKS: "1"
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -40,7 +43,7 @@ jobs:
           git clone https://github.com/OpenMontageInc/OpenMontage.git openmontage
           git -C openmontage checkout 816c0f8
           cd openmontage/remotion-composer && npm install --no-audit --no-fund
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt modal==1.7.1
       - run: python make.py "Kuldhara"
       - name: Send it to Telegram
         env:
@@ -55,4 +58,5 @@ jobs:
           path: |
             outbox/
             work/*/story.json
+            work/*/keeper_talk_*.mp4
           retention-days: 14

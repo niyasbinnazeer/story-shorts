@@ -30,6 +30,16 @@ def ffmpeg(*args):
     run(["npx", "remotion", "ffmpeg", "-v", "error", "-y", *args], cwd=COMPOSER)
 
 
+def duration(path):
+    """Seconds of a video or sound file, 0 if it cannot be read."""
+    done = subprocess.run(["npx", "remotion", "ffprobe", "-v", "error", "-show_entries", "format=duration",
+                           "-of", "csv=p=0", str(path)], cwd=COMPOSER, capture_output=True, text=True)
+    try:
+        return float(done.stdout.strip())
+    except ValueError:
+        return 0.0
+
+
 def read(path):
     with wave.open(str(path)) as w:
         data = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(float) / 32768
