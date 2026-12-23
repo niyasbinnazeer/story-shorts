@@ -3,5 +3,7 @@
   "composer": "../OpenMontage/remotion-composer",
   "mflux": "../OpenMontage/.venv-img/bin/mflux-generate-z-image-turbo",
   "voice": "Algieba",
-  "music": "Immersed"
+  "music": "Immersed",
+  "language": "hi",
+  "keeper_talks": true
 }
