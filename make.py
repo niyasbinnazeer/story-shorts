@@ -10,7 +10,7 @@ import json, os, re, shutil, sys, time, wave
 from datetime import date
 
 import media, photos, writer
-from config import COMPOSER, MUSIC, ROOT, VOICE
+from config import COMPOSER, LANGUAGE, MUSIC, ROOT, VOICE
 from gemini import speak
 from listing import write_listing
 
@@ -115,7 +115,9 @@ def make(title, done, part=None):
         step("timing captions")
         captions, cuts, matched, heard_differently = media.captions_and_cuts(
             scenes, media.transcribe(voice), total, slug)
-        if matched >= 0.97:
+        # Hindi is written down less uniformly (the same sound can be spelled two ways), so its bar is lower; it
+        # still catches a skipped or changed sentence.
+        if matched >= (0.97 if LANGUAGE == "en" else 0.85):
             break
         step(f"only {matched:.0%} of the script matched: " + "; ".join(heard_differently))
         raw_voice.replace(work / f"narration_rejected_{take}.wav")
@@ -156,14 +158,17 @@ def make(title, done, part=None):
     media.render({"cuts": cuts, "overlays": overlays, "captions": captions, "tailPaddingSeconds": 0,
                   "audio": {"narration": {"src": f"{slug}/narration.wav", "volume": 1.2},
                             "music": {"src": f"{slug}/music.wav", "volume": 1.0, "loop": False}},
-                  "captionStyle": {"wordsPerPage": 5, "fontSize": 54, "bottomOffset": 360}},
+                  "captionStyle": {"wordsPerPage": 5, "fontSize": 54, "bottomOffset": 360},
+                  # The renderer's own font has no Hindi letters; Noto Sans Devanagari is installed by the workflow.
+                  **({"captionProps": {"fontFamily": "Noto Sans Devanagari, Space Grotesk, sans-serif"}}
+                     if LANGUAGE == "hi" else {})},
                  work, box / "video.mp4")
 
     media.contact_sheet(images, box / "contact.jpg")
     write_listing(box, title, story, story["source"])
     review = [f"Topic: {key(title, part)}", f"Length: {total + 0.6:.0f} s, {writer.words(story)} words, {len(images)} pictures",
               f"Screen text: {story.get('screen_hook') or 'none'}",
-              f"Captions matched: {matched:.1%}", "", "SCRIPT"] + [s["text"] for s in scenes]
+              f"Language: {LANGUAGE}", f"Captions matched: {matched:.1%}", "", "SCRIPT"] + [s["text"] for s in scenes]
     review += ["", "FACT CHECK (automatic, not a guarantee)"] + (story["fact_problems"] or ["no problems reported"])
     review += ["", "MINOR NOTES (do not hold the video back)"] + (story.get("minor_notes") or ["none"])
     review += ["", "LISTEN FOR (the speech recogniser heard these differently)"] + (heard_differently or ["nothing"])

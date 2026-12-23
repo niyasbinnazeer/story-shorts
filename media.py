@@ -1,11 +1,11 @@
 """Narration checks, images, timed captions, quiet music and the final render."""
-import base64, difflib, io, json, re, shutil, subprocess, time, wave
+import base64, difflib, io, json, re, shutil, subprocess, time, unicodedata, wave
 
 import numpy as np
 from PIL import Image
 from faster_whisper import WhisperModel
 
-from config import COMPOSER, MFLUX, ROOT, env
+from config import COMPOSER, LANGUAGE, MFLUX, ROOT, env
 from web import post_form
 
 RATE = 48000
@@ -67,13 +67,22 @@ def contact_sheet(images, out):
 def transcribe(wav):
     mono = read(wav)[:, 0]
     at16k = np.interp(np.arange(0, len(mono), 3), np.arange(len(mono)), mono).astype(np.float32)
-    segments, _ = WhisperModel("base.en", device="cpu", compute_type="int8").transcribe(
-        at16k, word_timestamps=True, language="en")
+    # The English-only model is small and exact; Hindi needs a model that knows many languages, and the larger one
+    # hears Hindi far better than the small ones.
+    model = "base.en" if LANGUAGE == "en" else "medium"
+    segments, _ = WhisperModel(model, device="cpu", compute_type="int8").transcribe(
+        at16k, word_timestamps=True, language=LANGUAGE)
     return [(x.word.strip(), x.start, x.end) for s in segments for x in s.words]
 
 
+DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+
 def norm(word):
-    return re.sub(r"[^a-z0-9]", "", word.lower())
+    """The letters that count when the script is compared with what was heard. For Hindi, the dot under a letter
+    and the moon-dot are left out or made plain, since the recogniser writes them either way for the same sound."""
+    word = unicodedata.normalize("NFD", word.lower()).translate(DEVANAGARI_DIGITS).replace("\u093c", "").replace("\u0901", "\u0902")
+    return re.sub(r"[^a-z0-9\u0900-\u0963\u0966-\u097f]", "", word)
 
 
 def differences(script_words, heard):
@@ -116,7 +125,7 @@ def pages(words):
     """Indexes that end a caption page: phrases split into balanced groups of up to 5 words."""
     ends, begin = set(), 0
     for i, word in enumerate(words):
-        if word[-1] in ".?!" or (word[-1] == "," and i - begin >= 2) or i == len(words) - 1:
+        if word[-1] in ".?!\u0964" or (word[-1] == "," and i - begin >= 2) or i == len(words) - 1:
             size = i - begin + 1
             groups = -(-size // 5)
             ends |= {begin + round((g + 1) * size / groups) - 1 for g in range(groups)}
@@ -124,8 +133,19 @@ def pages(words):
     return ends
 
 
+def joined(words):
+    """Puts a mark written on its own, like a Hindi full stop after a space, onto the word before it."""
+    out = []
+    for word in words:
+        if out and not norm(word):
+            out[-1] += word
+        else:
+            out.append(word)
+    return out
+
+
 def captions_and_cuts(scenes, heard, total, slug):
-    texts = [re.sub(r"<[^>]*>\s*", "", s["text"]).split() for s in scenes]
+    texts = [joined(re.sub(r"<[^>]*>\s*", "", s["text"]).split()) for s in scenes]
     times, matched = align([w for t in texts for w in t], heard)
     captions, spans, scene_times, at = [], [], [], 0
     for words in texts:

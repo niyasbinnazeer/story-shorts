@@ -12,6 +12,8 @@ def path(key):
 
 ENV_FILE, COMPOSER, MFLUX = path("env_file"), path("composer"), path("mflux")
 VOICE, MUSIC = _raw["voice"], _raw["music"]
+# The narration language: "en" or "hi". STORY_LANGUAGE overrides config.json, for a test run.
+LANGUAGE = os.environ.get("STORY_LANGUAGE") or _raw.get("language", "en")
 
 
 def env(name, default=None):
