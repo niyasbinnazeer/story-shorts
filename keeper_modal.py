@@ -115,10 +115,11 @@ def talk(picture: bytes, voice: bytes, seconds: int) -> bytes:
     while True:
         time.sleep(20)
         found = sorted(glob.glob(f"{out}/**/*.mp4", recursive=True), key=os.path.getmtime)
-        # Take the video only once it has stopped growing and covers the whole voice line, or once WanGP has exited,
-        # so a part saved after the first 81-frame window is never mistaken for the finished clip.
+        # Take the video only once it has stopped growing and covers the whole voice line, or once WanGP has exited.
+        # WanGP saves the first 81-frame window (3.24 s) as a video before the rest, and makes at least the frames
+        # asked for, so anything shorter than the whole line is a part, not the finished clip.
         if found and sizes.get(found[-1]) == os.path.getsize(found[-1]) > 0 and (
-                length(found[-1]) >= seconds - 1.5 or job.poll() is not None):
+                length(found[-1]) >= seconds - 0.2 or job.poll() is not None):
             break
         if found:
             sizes[found[-1]] = os.path.getsize(found[-1])
