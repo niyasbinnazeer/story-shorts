@@ -10,9 +10,14 @@ import modal
 
 GPU = ["L4", "A10", "T4"]  # the first of these that Modal has free; Modal allows GPUs only with a payment method
 WGP_COMMIT = "16396dd"  # the WanGP version whose code was read for these settings
-LINE = ("Six tonnes of iron. Sixteen hundred years of rain. And still, almost no rust. "
-        "In Delhi, a pillar has stood since the fifth century, and nobody alive has ever seen it stained. "
-        "Tonight, the lantern finds out why.")
+LINES = {
+    "en": ("Six tonnes of iron. Sixteen hundred years of rain. And still, almost no rust. "
+           "In Delhi, a pillar has stood since the fifth century, and nobody alive has ever seen it stained. "
+           "Tonight, the lantern finds out why."),
+    "hi": ("छह टन लोहा। सोलह सौ साल की बारिश। और फिर भी, लगभग कोई ज़ंग नहीं। "
+           "दिल्ली में एक स्तंभ पाँचवीं सदी से खड़ा है, और आज जीवित किसी भी इंसान ने उस पर कभी दाग़ नहीं देखा। "
+           "आज रात, लालटेन इसका राज़ खोलेगी।"),
+}
 PROMPT = ("A hooded storyteller holds a glowing brass lantern and speaks to the camera, gesturing slowly with his "
           "free hand, the flame flickering, cloak moving slightly, night, cinematic painting")
 LORA = "/root/loras/lightx2v_i2v_480p_rank64.safetensors"
@@ -127,7 +132,7 @@ def talk(picture: bytes, voice: bytes, seconds: int) -> bytes:
 
 
 @app.local_entrypoint()
-def main(only_check: bool = False):
+def main(only_check: bool = False, lang: str = "en"):
     if only_check:
         import time
         start = time.time()
@@ -143,7 +148,7 @@ def main(only_check: bool = False):
 
     work = ROOT / "outbox" / "modal"
     work.mkdir(parents=True, exist_ok=True)
-    speak(LINE, VOICE, work / "line.wav")
+    speak(LINES[lang], VOICE, work / "line.wav")
     import math, wave
     with wave.open(str(work / "line.wav")) as w:
         seconds = math.ceil(w.getnframes() / w.getframerate())
@@ -154,6 +159,6 @@ def main(only_check: bool = False):
     token, chat = env("TELEGRAM_BOT_TOKEN", ""), env("TELEGRAM_REVIEW_CHAT_ID", "")
     if token and chat.isdigit():
         post_form(f"https://api.telegram.org/bot{token}/sendVideo",
-                  {"chat_id": chat, "caption": "SAMPLE, not on YouTube: the Lantern Keeper speaking, made on Modal"},
+                  {"chat_id": chat, "caption": f"SAMPLE ({lang}), not on YouTube: the Lantern Keeper speaking, made on Modal"},
                   {"video": clip})
     print("Sent the talking keeper clip.")

@@ -6,6 +6,9 @@ on:
       check:
         description: "1 = only the one-minute check of the GPU and the program; 0 = make the clip"
         default: "1"
+      lang:
+        description: "Language of the line: en or hi"
+        default: "en"
   push:  # only when this file changes, so GitHub lists the workflow for manual starts
     branches: [lantern-talk-sample]
     paths: [.github/workflows/talk-modal.yml]
@@ -31,7 +34,7 @@ jobs:
       - run: pip install modal==1.7.1
       - name: Check the Modal keys are set
         run: test -n "$MODAL_TOKEN_ID" && test -n "$MODAL_TOKEN_SECRET" || (echo "MODAL_TOKEN_ID and MODAL_TOKEN_SECRET are not set yet." && exit 1)
-      - run: modal run keeper_modal.py ${{ inputs.check != '0' && '--only-check' || '' }}
+      - run: modal run keeper_modal.py ${{ inputs.check != '0' && '--only-check' || '' }} --lang ${{ inputs.lang || 'en' }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
