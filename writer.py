@@ -88,6 +88,12 @@ def hook_problems(story, title, part=None):
     return found
 
 
+# Words for about 30 seconds of narration: (fewest, aim, most). Hindi uses more, shorter words for the same time
+# (का, की, में, है), and a Hindi draft kept landing at about 83 words when held to the English 80.
+LENGTH = {"en": (60, 70, 80), "hi": (65, 80, 95)}
+SCENE_WORDS = {"en": "7 to 10", "hi": "8 to 12"}
+
+
 def shape_problems(story):
     found = []
     if len(story["scenes"]) != 8:
@@ -99,18 +105,20 @@ def shape_problems(story):
     spelled = SPELLED_NUMBER.findall(all_text) + SPELLED_NUMBER_HI.findall(all_text)
     if spelled:
         found.append(f"write every number as digits (like 129 or 1845), not in words: {', '.join(sorted(set(spelled)))}")
-    if not 60 <= words(story) <= 82:
+    least, target, most = LENGTH[LANGUAGE]
+    if not least <= words(story) <= most + 2:
         n = words(story)
-        found.append(f"the narration must be 60 to 80 words, not {n}: " +
-                     (f"cut about {n - 70} words by dropping the least important details" if n > 80
-                      else f"add about {70 - n} words"))
+        found.append(f"the narration must be {least} to {most} words, not {n}: " +
+                     (f"cut about {n - target} words by dropping the least important details" if n > most
+                      else f"add about {target - n} words"))
     return found
 
 
 PROMPT = """Write a YouTube Short (about 30 seconds) telling the mystery or history of "{title}".
 
 Use ONLY facts stated in the SOURCE below. Rules:
-- {language}, plain spoken sentences, about 70 words in total (never more than 80), exactly 8 scenes of 7 to 10 words.
+- {language}, plain spoken sentences, about {target} words in total (never more than {most}), exactly 8 scenes of
+  {scene_words} words.
   Short and fast: one fact per scene, no filler.
 - Scene 1 is the hook, spoken in the first second with nothing before it: no greeting, no channel name, no topic
   name first, no "Have you ever" or "Did you know", no "mystery" or "unsolved". Open on the single strangest concrete
@@ -249,7 +257,9 @@ def write(title, episode=None, part=None, previous=""):
     part_text = PART_1 if part == 1 else PART_2.format(previous=previous) if part == 2 else ""
     for _ in range(5):
         story = ask_json(PROMPT.format(title=title, source=source, feedback=feedback, opening=opening, ending=ending,
-                                       part=part_text, language=LANGUAGE_RULES[LANGUAGE]), STORY)
+                                       part=part_text, language=LANGUAGE_RULES[LANGUAGE],
+                                       target=LENGTH[LANGUAGE][1], most=LENGTH[LANGUAGE][2],
+                                       scene_words=SCENE_WORDS[LANGUAGE]), STORY)
         problems = shape_problems(story)
         if not problems:
             hooks = hook_problems(story, title, part)
