@@ -1,5 +1,5 @@
 """Small Gemini REST client with retries. The key is only ever sent in a request header."""
-import base64, json, time, urllib.error, urllib.request, wave
+import base64, json, os, time, urllib.error, urllib.request, wave
 
 from config import env
 
@@ -7,6 +7,10 @@ BASE = "https://generativelanguage.googleapis.com/v1beta"
 FALLBACK_VOICES = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
 STYLE = ("warm, suspenseful documentary storyteller speaking to one listener, unhurried and natural, "
          "curious, lowering the voice for the reveals")
+# STORY_ACCENT (for example "Indian English") asks for that accent, for one video started by hand.
+ACCENT = os.environ.get("STORY_ACCENT", "").strip()
+if ACCENT:
+    STYLE += f", speaking with a natural {ACCENT} accent"
 
 
 def _post(url, body):
