@@ -4,6 +4,11 @@ name: Daily story video
 # make.py makes one video a day: the later run finds today's video already made and stops.
 on:
   workflow_dispatch:
+    inputs:
+      topic:
+        description: "Leave empty for the usual daily video. A Wikipedia article title makes that story now, as an extra video (for a festival day)."
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -43,7 +48,10 @@ jobs:
         run: test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
       - run: pip install -r requirements.txt
       - id: make
-        run: python make.py
+        env:
+          TOPIC: ${{ inputs.topic }}
+        run: |
+          if [ -n "$TOPIC" ]; then python make.py "$TOPIC"; else python make.py; fi
       - uses: actions/upload-artifact@v4
         if: ${{ steps.make.outputs.skipped != 'true' }}
         with:
