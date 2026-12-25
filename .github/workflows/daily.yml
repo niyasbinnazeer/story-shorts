@@ -9,6 +9,10 @@ on:
         description: "Leave empty for the usual daily video. A Wikipedia article title makes that story now, as an extra video (for a festival day)."
         required: false
         default: ""
+      language:
+        description: "Leave empty to use config.json. hi or en, for that one video."
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -27,6 +31,7 @@ jobs:
       TELEGRAM_REVIEW_CHAT_ID: ${{ secrets.TELEGRAM_REVIEW_CHAT_ID }}
       MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      STORY_LANGUAGE: ${{ inputs.language }}
       GEMINI_MODEL: gemini-3.1-flash-lite
       COMPOSER_DIR: ${{ github.workspace }}/openmontage/remotion-composer
     steps:
