@@ -153,7 +153,8 @@ def make(title, done, part=None):
             scenes, media.transcribe(voice), total, slug)
         # Hindi is written down less uniformly (the same sound can be spelled two ways), so its bar is lower; it
         # still catches a skipped or changed sentence.
-        if matched >= (0.97 if LANGUAGE == "en" else 0.85):
+        # An accent asked for by hand is heard a little less exactly by the English recogniser, so its bar is lower too.
+        if matched >= (0.85 if LANGUAGE != "en" else 0.93 if os.environ.get("STORY_ACCENT") else 0.97):
             break
         step(f"only {matched:.0%} of the script matched: " + "; ".join(heard_differently))
         raw_voice.replace(work / f"narration_rejected_{take}.wav")
