@@ -95,6 +95,8 @@ def frames():
     face_path = OUT / "face.png"
     face = face_path.read_bytes() if face_path.exists() else b""
     def prompt(s):
+        if s.get("base_only"):
+            return f"{s['frame']} {REAL}"
         if s.get("base"):
             return ("Picture 1 is a frame from the same video: keep exactly the same woman (face, skin, hair), the same "
                     "clothes, the same room, desk, window light and camera style. Picture 2 is the product: keep its "
@@ -111,7 +113,8 @@ def frames():
         base = OUT / f"{s['base']}.png" if s.get("base") else None
         if base is not None and not base.exists():
             raise SystemExit(f"{s['id']} needs {s['base']}.png first")
-        shots.append({"id": s["id"], "prompt": prompt(s), "base_image": base.read_bytes() if base else b""})
+        shots.append({"id": s["id"], "prompt": prompt(s), "base_image": base.read_bytes() if base else b"",
+                      "base_only": bool(s.get("base_only"))})
     if not shots and face:
         return
     with modal.enable_output(), app.run():
@@ -181,9 +184,13 @@ def insert_clip(shot, voice_seconds):
     length = voice_seconds + 0.6
     card = OUT / f"{shot['id']}_card.txt"
     card.write_text(shot["card"])
+    crop = ""
+    if shot.get("crop"):
+        x, y, w, h = shot["crop"]
+        crop = f"crop=iw*{w}:ih*{h}:iw*{x}:ih*{y},"
     ff("-loop", "1", "-i", photo, "-f", "lavfi", "-i", f"color=c=0xEEEAE3:s=720x1280:d={length:.2f}:r=30",
        "-filter_complex",
-       f"[0:v]format=rgba,scale=w='trunc((620+60*t/{length:.2f})/2)*2':h=-2:eval=frame[p];"
+       f"[0:v]format=rgba,{crop}scale=w='trunc((620+60*t/{length:.2f})/2)*2':h=-2:eval=frame[p];"
        f"[1:v][p]overlay=x=(W-w)/2:y=330-(h-620)/2:shortest=1,"
        f"drawtext=fontfile={FONT}:textfile={card}:fontcolor=0x1E1E1E:fontsize=50:x=(w-text_w)/2:y=170,format=yuv420p[v]",
        "-map", "[v]", "-t", f"{length:.2f}", "-r", "30", "-c:v", "libx264", "-crf", "18", path)
@@ -224,7 +231,7 @@ def assemble(name, clips, lines):
         if not clip:
             raise RuntimeError(f"{name}: no clip for {shot['id']}")
         wav, voice = lines[shot["id"]]
-        length = min(max(voice + 0.4, 3.0), seconds_of(clip))
+        length = min(max(voice + 0.4, 3.0), seconds_of(clip), shot.get("max_seconds") or 99)
         part = OUT / f"{name}_{shot['id']}.mp4"
         segment(clip, wav, shot["line"], length, part)
         parts.append(part)
@@ -305,7 +312,7 @@ def video():
             print(f"{name} version not made: {error}", flush=True)
             continue
         label = "free Wan 2.2 on Modal" if name == "wan" else "Veo 3.1 Lite (paid)"
-        telegram(final, f"SAMPLE v3 (one scene, real product photos), not on YouTube. DealCircuit presenter test: {PLAN['product']['name']}. "
+        telegram(final, f"SAMPLE v4 (same room, trimmed, clean photos), not on YouTube. DealCircuit presenter test: {PLAN['product']['name']}. "
                         f"Shots of her using the product: {label}. Talking shots: InfiniteTalk on Modal.")
 
 

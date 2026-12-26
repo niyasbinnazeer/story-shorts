@@ -3,7 +3,7 @@
     "name": "boAt Airdopes 141",
     "page": "https://www.boat-lifestyle.com/products/airdopes-141",
     "shopify_json": "https://www.boat-lifestyle.com/products/airdopes-141.json",
-    "facts_from_brand_page": "Up to 42 hours total playback (6 h buds + 36 h case, at 60% volume); ASAP Charge: 5 min = 75 min playback; IPX4; Bluetooth 5.0; ENx mics. Read Dec 26, 2026."
+    "facts_from_brand_page": "Up to 42 hours total playback (6 h buds + 36 h case, at 60% volume); ASAP Charge: 5 min = 75 min playback; IPX4; Bluetooth 5.0; ENx mics. Read Dec 26, 2026. NOTE: boAt's own infographic says 7 h per charge while the product page says 6 h, so the script uses only the 42 h total."
   },
   "presenter": "A friendly Indian woman in her late twenties who reviews gadgets: warm brown skin with natural texture and a few small blemishes, shoulder-length dark wavy hair, light makeup, small gold stud earrings, a loose olive-green overshirt over a plain white t-shirt. She looks like a real person filmed on a phone, not a model.",
   "voice": "Kore",
@@ -20,31 +20,40 @@
       "id": "s2",
       "kind": "insert",
       "image": 0,
-      "card": "6 h + 36 h playback",
-      "line": "Six hours in the buds, thirty-six more from the case."
+      "card": "Up to 42 h with the case",
+      "line": "boAt rates them at up to forty-two hours with the case."
     },
     {
       "id": "s3",
       "kind": "action",
       "base": "s1",
-      "frame": "The same moment a few seconds later, same camera, same framing: she has put the case down out of view and holds one small black earbud between thumb and finger next to her right ear, about to put it in, relaxed smile.",
+      "frame": "Edit Picture 1 only this way: she no longer holds the case; instead she holds one small black earbud between thumb and finger next to her right ear, about to put it in, relaxed smile. Keep everything else in Picture 1 exactly as it is: the same white wall, the same curtained window on the left, the same laptop, the same plant, the same light and camera angle, the same clothes and face.",
       "motion": "She slips the small earbud into her right ear and presses it gently into place, then smiles and nods slightly. Slow, natural movement, camera still.",
-      "line": "Five minutes of charging gives about seventy-five minutes of music."
+      "line": "Five minutes of charging gives seventy-five minutes.",
+      "max_seconds": 3.9,
+      "base_only": true
     },
     {
       "id": "s4",
       "kind": "insert",
-      "image": 1,
+      "image": 0,
       "card": "IPX4 sweat resistant",
-      "line": "They're IPX4 rated, so a sweaty run is fine."
+      "line": "They're IPX4 rated, so a sweaty run is fine.",
+      "crop": [
+        0.08,
+        0.38,
+        0.9,
+        0.6
+      ]
     },
     {
       "id": "s5",
       "kind": "talk",
       "base": "s1",
-      "frame": "The same room, same camera and framing, a few seconds later: her hands are resting on the desk, nothing in her hands, small black earbuds in both ears (only the small stems show), relaxed smile, looking into the camera.",
+      "frame": "Edit Picture 1 only this way: her hands now rest on the desk with nothing in them, and small black earbuds sit in both ears (only the small stems show), relaxed smile, looking into the camera. Keep everything else in Picture 1 exactly as it is: the same white wall, the same curtained window on the left, the same laptop, the same plant, the same light and camera angle, the same clothes and face.",
       "motion": "She talks to the camera with a relaxed smile, small natural nods, calm relaxed mouth movement, hands resting on the desk.",
-      "line": "Today's price and the link are in the description. Would you buy these?"
+      "line": "Today's price and the link are in the description. Would you buy these?",
+      "base_only": true
     }
   ]
 }
