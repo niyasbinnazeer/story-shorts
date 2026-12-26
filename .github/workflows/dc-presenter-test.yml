@@ -9,7 +9,7 @@ on:
     paths: [".github/workflows/dc-presenter-test.yml"]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   test:
@@ -44,13 +44,12 @@ jobs:
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
           AMAZON_ASSOCIATE_TAG: dealcircuit08-21
-        run: python run_presenter.py --deal-json data/presenter_test/boat_airdopes_141.json --no-upload --redos 0 --hours 0.5
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: presenter-test
-          path: |
-            output/**/*.mp4
-            output/**/*.png
-            output/**/*.json
-          if-no-files-found: ignore
+        run: python run_presenter.py --deal-json data/presenter_test/boat_airdopes_141.json --no-upload --redos 0 --make-only
+      - name: Keep the test video on this branch for checking
+        if: always()
+        run: |
+          mkdir -p /tmp/keep && cp output/*_presenter_*.mp4 /tmp/keep/ 2>/dev/null || true
+          for f in $(find temp -path '*presenter_*' \( -name '*.png' -o -name '*.mp4' -o -name '*.wav' -o -name '*.json' \) 2>/dev/null); do cp "$f" "/tmp/keep/$(echo "$f" | tr '/' '_')"; done
+          git clone -q --depth 1 -b dealcircuit-presenter-sample "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" /tmp/ss
+          mkdir -p /tmp/ss/output/dc-presenter-test && cp /tmp/keep/* /tmp/ss/output/dc-presenter-test/ 2>/dev/null || exit 0
+          cd /tmp/ss && git add -f output/dc-presenter-test && git -c user.name="Presenter test" -c user.email="bot@dealcircuit.daily" commit -qm "DealCircuit presenter test video" && git push -q
