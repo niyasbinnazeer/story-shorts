@@ -1,0 +1,38 @@
+name: DealCircuit presenter sample
+
+# Test runs for the DealCircuit presenter-led video sample. Runs only when this branch changes; nothing is posted to YouTube.
+on:
+  push:
+    branches: [dealcircuit-presenter-sample]
+    paths: ["dealcircuit_presenter/**", ".github/workflows/presenter-sample.yml"]
+  workflow_dispatch:
+    inputs:
+      step:
+        description: "look or sample"
+        required: false
+        default: "look"
+
+permissions:
+  contents: read
+
+concurrency: presenter-sample
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_REVIEW_CHAT_ID: ${{ secrets.TELEGRAM_REVIEW_CHAT_ID }}
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      STEP: ${{ inputs.step || 'look' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: First look (free)
+        if: env.STEP == 'look'
+        run: python dealcircuit_presenter/look.py
