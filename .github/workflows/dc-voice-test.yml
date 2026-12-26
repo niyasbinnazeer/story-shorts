@@ -1,0 +1,37 @@
+name: DealCircuit presenter voice test
+
+# Makes only the presenter's voice lines (one Gemini request, no Modal) and keeps them on this branch for checking.
+on:
+  push:
+    branches: [dealcircuit-presenter-sample]
+    paths: [".github/workflows/dc-voice-test.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: niyasbinnazeer/automated-youtube-shorts
+          ref: feat/presenter-video
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg && pip install -q edge-tts requests pillow numpy
+      - env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python -c "
+          from pathlib import Path
+          from pipeline.presenter.make import _voice
+          L=['If you need earbuds for long calls, check out these boAt Airdopes 141 right here.','Enjoy forty two hours of playtime.','Five minutes gives over an hour.',\"It's 999 rupees on Amazon right now.\",\"Today's price and the link are in the description. Would you buy this?\"]
+          print(_voice(L, Path('voice_out')))
+          "
+      - run: |
+          git clone -q --depth 1 -b dealcircuit-presenter-sample "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" /tmp/ss
+          mkdir -p /tmp/ss/output/dc-voice-test && cp voice_out/*.wav /tmp/ss/output/dc-voice-test/
+          cd /tmp/ss && git add -f output/dc-voice-test && git -c user.name="Voice test" -c user.email="bot@dealcircuit.daily" commit -qm "Presenter voice test" && git push -q
