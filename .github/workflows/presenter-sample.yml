@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: echo "STEP=$(cat dealcircuit_presenter/STEP)" >> "$GITHUB_ENV"
+      - run: echo "STEP=$(head -1 dealcircuit_presenter/STEP | cut -d" " -f1)" >> "$GITHUB_ENV"
       - name: First look (free)
         if: env.STEP == 'look'
         run: python dealcircuit_presenter/look.py
