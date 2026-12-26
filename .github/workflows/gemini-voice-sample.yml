@@ -1,0 +1,16 @@
+name: Gemini voice sample (one-off)
+on:
+  push:
+    branches: [claude/gemini-voice-sample]
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python voice_sample/gemini_voice.py Kore Puck
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
