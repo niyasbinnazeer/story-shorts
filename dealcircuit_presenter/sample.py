@@ -53,7 +53,9 @@ def product_photo():
     data = json.loads(fetch(PLAN["product"]["shopify_json"]))["product"]
     images = [i["src"] for i in data["images"]]
     print("Brand images:", len(images), images[:4], flush=True)
-    raw = fetch(images[0])
+    black = [i for i in images if "black" in i.lower()]
+    raw = fetch((black or images)[0])
+    print("Product photo:", (black or images)[0], flush=True)
     path.write_bytes(raw)
     return raw
 
@@ -78,20 +80,23 @@ REAL = ("Photorealistic vertical frame from a video shot on a modern phone, natu
 
 
 def frames():
+    """Face and first frames on Modal with open models (the Gemini key has no image allowance)."""
+    import modal
+    from dealcircuit_presenter.presenter_modal import app, pictures
     OUT.mkdir(parents=True, exist_ok=True)
     product = product_photo()
     face_path = OUT / "face.png"
-    face = face_path.read_bytes() if face_path.exists() else gen_image(
-        f"{PLAN['presenter']} She sits at a bright home desk, looking into the camera with a relaxed smile, chest-up "
-        f"framing. {REAL}", [], face_path)
-    for shot in PLAN["shots"]:
-        path = OUT / f"{shot['id']}.png"
-        if path.exists():
-            continue
-        gen_image(
-            "Image 1 is the presenter: keep exactly her face, skin tone, hair and look. Image 2 is the product: keep "
-            "its exact shape, colour, finish and the small logo, at a believable real-life size in her hand or ears. "
-            f"Make this new frame: {shot['frame']} {REAL}", [face, product], path)
+    face = face_path.read_bytes() if face_path.exists() else b""
+    shots = [{"id": s["id"], "prompt": (
+        "Picture 1 is the presenter: keep exactly her face, skin tone, hair and look. Picture 2 is the product: keep "
+        "its exact shape, colour, finish and small logo, at a believable real-life size in her hand or ears. "
+        f"New photo: {s['frame']} {REAL}")} for s in PLAN["shots"] if not (OUT / f"{s['id']}.png").exists()]
+    with modal.enable_output(), app.run():
+        made = pictures.remote(f"{PLAN['presenter']} She sits at a bright home desk, looking into the camera with a "
+                               f"relaxed smile, chest-up framing. {REAL}", face, product, shots)
+    for name, data in made.items():
+        (OUT / f"{name}.png").write_bytes(data)
+        print("saved", name, flush=True)
     print("Veo models this key can use:", veo_models(), flush=True)
 
 

@@ -32,7 +32,7 @@ jobs:
         if: env.STEP == 'look'
         run: python dealcircuit_presenter/look.py
       - name: Tools for the video step
-        if: env.STEP == 'video'
+        if: env.STEP == 'video' || env.STEP == 'frames'
         run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-dejavu-core && pip install modal==1.7.1
       - name: Make the sample
         if: env.STEP == 'frames' || env.STEP == 'video'

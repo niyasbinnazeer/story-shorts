@@ -31,7 +31,7 @@ image = (
 FLAGS = "--attention sdpa --profile 4 --verbose 1"
 
 
-def _run_wgp(settings: dict, out: str, min_seconds: float) -> bytes:
+def _run_wgp(settings: dict, out: str, min_seconds: float, kinds=("mp4",)) -> bytes:
     """Runs one WanGP job and returns the finished mp4. WanGP can stay open after saving, so watch for the file."""
     import glob, json, os, subprocess, time
     work = os.path.dirname(out)
@@ -55,14 +55,14 @@ def _run_wgp(settings: dict, out: str, min_seconds: float) -> bytes:
     sizes, start = {}, time.time()
     while True:
         time.sleep(15)
-        found = sorted(glob.glob(f"{out}/**/*.mp4", recursive=True), key=os.path.getmtime)
+        found = sorted((f for k in kinds for f in glob.glob(f"{out}/**/*.{k}", recursive=True)), key=os.path.getmtime)
         if found and sizes.get(found[-1]) == os.path.getsize(found[-1]) > 0 and (
-                length(found[-1]) >= min_seconds or job.poll() is not None):
+                not min_seconds or length(found[-1]) >= min_seconds or job.poll() is not None):
             break
         if found:
             sizes[found[-1]] = os.path.getsize(found[-1])
         if job.poll() is not None and not found:
-            raise RuntimeError("WanGP stopped without making a video")
+            raise RuntimeError("WanGP stopped without making anything")
     job.kill()
     print(f"Made {found[-1]} in {time.time() - start:.0f} s", flush=True)
     return open(found[-1], "rb").read()
@@ -125,5 +125,38 @@ def talk(shots: list) -> list:
             results.append((shot["id"], _run_wgp(settings, f"{work}/out", seconds - 0.2), "ok"))
         except Exception as error:
             results.append((shot["id"], None, str(error)))
+        ckpts.commit()
+    return results
+
+
+@app.function(image=image, gpu=["L40S", "A100-80GB"], cpu=4, memory=65536, timeout=2 * 3600,
+              volumes={"/root/Wan2GP/ckpts": ckpts})
+def pictures(face_prompt: str, face: bytes, product: bytes, shots: list) -> dict:
+    """The presenter's face (Z-Image Turbo, if face is empty) and each shot's first frame (Qwen Image Edit Plus 2511,
+    given the face and the brand's product photo). shots: [{"id", "prompt"}]. Returns {"face": bytes, id: bytes}."""
+    import os, subprocess
+    subprocess.run("nvidia-smi --query-gpu=name,memory.total --format=csv; free -g", shell=True)
+    work = "/root/work/pictures"
+    os.makedirs(work, exist_ok=True)
+    kinds = ("png", "jpg", "jpeg", "webp")
+    results = {}
+    if not face:
+        face = _run_wgp({"model_type": "z_image", "prompt": face_prompt, "resolution": "720x1280",
+                         "num_inference_steps": 8, "guidance_scale": 0, "seed": 21, "batch_size": 1},
+                        f"{work}/face", 0, kinds)
+        ckpts.commit()
+    results["face"] = face
+    open(f"{work}/face.png", "wb").write(face)
+    open(f"{work}/product.png", "wb").write(product)
+    for n, shot in enumerate(shots):
+        try:
+            results[shot["id"]] = _run_wgp({
+                "model_type": "qwen_image_edit_plus2_20B", "prompt": shot["prompt"],
+                "video_prompt_type": "I", "image_refs": [f"{work}/face.png", f"{work}/product.png"],
+                "resolution": "720x1280", "num_inference_steps": 30, "guidance_scale": 4, "seed": 31 + n,
+                "batch_size": 1, "denoising_strength": 1.0, "model_mode": 0},
+                f"{work}/{shot['id']}", 0, kinds)
+        except Exception as error:
+            print("picture failed for", shot["id"], error, flush=True)
         ckpts.commit()
     return results
