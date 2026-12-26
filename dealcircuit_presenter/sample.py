@@ -267,7 +267,7 @@ def video():
             print(f"{name} version not made: {error}", flush=True)
             continue
         label = "free Wan 2.2 on Modal" if name == "wan" else "Veo 3.1 Lite (paid)"
-        telegram(final, f"SAMPLE, not on YouTube. DealCircuit presenter test: {PLAN['product']['name']}. "
+        telegram(final, f"SAMPLE v2 (captions fixed), not on YouTube. DealCircuit presenter test: {PLAN['product']['name']}. "
                         f"Shots of her using the product: {label}. Talking shots: InfiniteTalk on Modal.")
 
 
