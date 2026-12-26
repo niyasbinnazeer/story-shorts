@@ -67,7 +67,7 @@ jobs:
       - name: Send a finished sample to Telegram
         if: env.STEP == 'send'
         env:
-          FILE: ${{ 'output/presenter-sample/v5.mp4' }}
+          FILE: ${{ 'output/presenter-sample/v6.mp4' }}
         run: |
           python - <<'PY'
           import os, sys
