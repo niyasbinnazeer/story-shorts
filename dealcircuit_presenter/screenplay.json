@@ -1,0 +1,33 @@
+{
+  "product": {
+    "name": "boAt Airdopes 141",
+    "page": "https://www.boat-lifestyle.com/products/airdopes-141",
+    "shopify_json": "https://www.boat-lifestyle.com/products/airdopes-141.json",
+    "facts_from_brand_page": "Up to 42 hours total playback (6 h buds + 36 h case, at 60% volume); ASAP Charge: 5 min = 75 min playback; IPX4; Bluetooth 5.0; ENx mics. Read Dec 26, 2026."
+  },
+  "presenter": "A friendly Indian woman in her late twenties who reviews gadgets: warm brown skin with natural texture and a few small blemishes, shoulder-length dark wavy hair, light makeup, small gold stud earrings, a loose olive-green overshirt over a plain white t-shirt. She looks like a real person filmed on a phone, not a model.",
+  "voice": "Kore",
+  "voice_style": "friendly, relaxed Indian tech reviewer talking to a friend, natural Indian English accent, conversational, light smile in the voice, not salesy",
+  "shots": [
+    {"id": "s1", "kind": "talk",
+     "frame": "Vertical phone video frame, medium close-up. She sits at a bright home desk with a laptop and a small plant, soft morning window light from the left, slightly messy real apartment background. She holds the closed black earbuds case from the reference photo up beside her face in her right hand, showing it to the camera, mid-sentence with a relaxed smile.",
+     "motion": "She talks to the camera, turning the earbuds case slightly in her hand to show it, natural small head movements and blinks.",
+     "line": "These are boAt's Airdopes 141, and boAt says they last forty-two hours."},
+    {"id": "s2", "kind": "action",
+     "frame": "Vertical phone video frame, close-up from slightly above of her two hands at the same desk holding the black earbuds case from the reference photo, lid closed, laptop keyboard blurred behind, same morning light.",
+     "motion": "Her thumb flips the case lid open, she pinches one earbud and lifts it out of the case, steady handheld close-up, realistic hand movement.",
+     "line": "Six hours in the buds, thirty-six more from the case."},
+    {"id": "s3", "kind": "action",
+     "frame": "Vertical phone video frame, medium close-up of her at the desk, three-quarter view, holding one black earbud from the reference photo between thumb and finger near her right ear, the open case on the desk in front of her.",
+     "motion": "She slips the earbud into her right ear, presses it gently into place, smiles and nods a little to the music, the camera holds still.",
+     "line": "Five minutes of charging gives about seventy-five minutes of music."},
+    {"id": "s4", "kind": "action",
+     "frame": "Vertical phone video frame, early morning in a green Indian city park with a walking track, she wears a grey t-shirt and black track pants, the black earbuds from the reference photo visible in both ears, warm low sunlight, light sweat on her forehead, medium shot.",
+     "motion": "She jogs toward the camera along the track and past it, breathing naturally, camera tracks backward smoothly at her pace.",
+     "line": "They're IPX4 rated, so a sweaty run is fine."},
+    {"id": "s5", "kind": "talk",
+     "frame": "Vertical phone video frame, medium close-up, back at the same bright home desk, olive overshirt, both black earbuds from the reference photo in her ears, the open case on the desk, she looks into the camera with a relaxed smile.",
+     "motion": "She talks to the camera, points down toward the bottom of the frame on the word description, natural head movement.",
+     "line": "Today's price and the link are in the description. Would you buy these?"}
+  ]
+}

@@ -1,38 +1,48 @@
 name: DealCircuit presenter sample
 
-# Test runs for the DealCircuit presenter-led video sample. Runs only when this branch changes; nothing is posted to YouTube.
+# Test runs for the DealCircuit presenter-led video sample. Runs when this branch's sample code changes; the step to run
+# is in dealcircuit_presenter/STEP (look, frames or video). Samples go to Telegram only; nothing is posted to YouTube.
 on:
   push:
     branches: [dealcircuit-presenter-sample]
     paths: ["dealcircuit_presenter/**", ".github/workflows/presenter-sample.yml"]
-  workflow_dispatch:
-    inputs:
-      step:
-        description: "look or sample"
-        required: false
-        default: "look"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency: presenter-sample
 
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 240
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_REVIEW_CHAT_ID: ${{ secrets.TELEGRAM_REVIEW_CHAT_ID }}
       MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
-      STEP: ${{ inputs.step || 'look' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: echo "STEP=$(cat dealcircuit_presenter/STEP)" >> "$GITHUB_ENV"
       - name: First look (free)
         if: env.STEP == 'look'
         run: python dealcircuit_presenter/look.py
+      - name: Tools for the video step
+        if: env.STEP == 'video'
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-dejavu-core && pip install modal==1.7.1
+      - name: Make the sample
+        if: env.STEP == 'frames' || env.STEP == 'video'
+        run: python dealcircuit_presenter/sample.py "$STEP"
+      - name: Save what was made to the branch
+        if: always() && (env.STEP == 'frames' || env.STEP == 'video')
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add output/presenter-sample || true
+          git diff --cached --quiet && exit 0
+          git commit -m "Presenter sample output ($STEP) [skip ci]"
+          git pull --rebase && git push
