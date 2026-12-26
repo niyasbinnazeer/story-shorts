@@ -239,10 +239,7 @@ export const Presenter: React.FC = () => {
       <Sequence from={F(LAST_END - 0.5)} durationInFrames={total - F(LAST_END - 0.5)} layout="absolute-fill">
         <EndCard />
       </Sequence>
-      <Pill text="AI PRESENTER" side="left" />
-      <Sequence from={0} durationInFrames={Math.round(total / 3) + 15} layout="absolute-fill">
-        <Pill text="AFFILIATE" side="right" />
-      </Sequence>
+      {/* Niyas asked on Dec 26 to keep the AI presenter and Affiliate labels off the picture. */}
       <Progress />
       {SEGS.map((s, i) => (
         <Sequence key={"v" + s.id} from={F(starts[i] + 0.15)} durationInFrames={F(s.voiceLen) + 4}>

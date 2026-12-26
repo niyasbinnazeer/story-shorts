@@ -59,11 +59,11 @@ jobs:
           O=../../output/presenter-sample
           cp $O/s1_talk.mp4 $O/s3_wan.mp4 $O/s5_talk.mp4 $O/s1.wav $O/s2.wav $O/s3.wav $O/s4.wav $O/s5.wav public/ && cp $O/product0_clean.png public/product0.png
           cp ../../music_tracks/Immersed.mp3 public/
-          npx remotion render src/index.ts Presenter $O/v5.mp4 --codec h264 --crf 18
-          ffmpeg -v error -y -i $O/v5.mp4 -vf "fps=2,scale=180:-1,tile=8x6" -frames:v 1 $O/v5_sheet.jpg
+          npx remotion render src/index.ts Presenter $O/v6.mp4 --codec h264 --crf 18
+          ffmpeg -v error -y -i $O/v6.mp4 -vf "fps=2,scale=180:-1,tile=8x6" -frames:v 1 $O/v6_sheet.jpg
           git -C ../.. config user.name "github-actions"
           git -C ../.. config user.email "github-actions@users.noreply.github.com"
-          cd ../.. && git add -f output/presenter-sample/v5.mp4 output/presenter-sample/v5_sheet.jpg && git commit -m "Presenter sample v5 edit [skip ci]" && git pull --rebase && git push
+          cd ../.. && git add -f output/presenter-sample/v6.mp4 output/presenter-sample/v6_sheet.jpg && git commit -m "Presenter sample v6 edit [skip ci]" && git pull --rebase && git push
       - name: Send a finished sample to Telegram
         if: env.STEP == 'send'
         env:
