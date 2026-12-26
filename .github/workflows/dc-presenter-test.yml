@@ -1,0 +1,56 @@
+name: DealCircuit presenter test (uses this repo's Modal keys)
+
+# One test of the DealCircuit presenter job, run from here because this repo already holds the Modal keys and the
+# review chat. It checks out DealCircuit's public code (branch feat/presenter-video) and sends the video to Telegram
+# with --no-upload: nothing is posted to YouTube.
+on:
+  push:
+    branches: [dealcircuit-presenter-sample]
+    paths: [".github/workflows/dc-presenter-test.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: niyasbinnazeer/automated-youtube-shorts
+          ref: feat/presenter-video
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-montserrat
+      - run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install "rembg>=2.0.50" "onnxruntime>=1.16.0" "modal==1.7.1"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: remotion/package-lock.json
+      - working-directory: remotion
+        run: npm ci --no-audit --no-fund && npx remotion browser ensure
+      - name: Make the test video and send it for review
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_REVIEW_CHAT_ID: ${{ secrets.TELEGRAM_REVIEW_CHAT_ID }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          AMAZON_ASSOCIATE_TAG: dealcircuit08-21
+        run: python run_presenter.py --deal-json data/presenter_test/boat_airdopes_141.json --no-upload --redos 0 --hours 0.5
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: presenter-test
+          path: |
+            output/**/*.mp4
+            output/**/*.png
+            output/**/*.json
+          if-no-files-found: ignore
