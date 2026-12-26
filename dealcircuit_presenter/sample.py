@@ -167,13 +167,17 @@ def seconds_of(path):
 
 
 def segment(clip, wav, line, length, out):
-    """One shot: video scaled to 720x1280 at 30 fps, our voice line under it, caption burned in."""
-    caption = OUT / f"{out.stem}.txt"
-    caption.write_text("\n".join(textwrap.wrap(line, 26)))
-    draw = (f"drawtext=fontfile={FONT}:textfile={caption}:fontcolor=white:fontsize=50:line_spacing=10:"
-            f"borderw=5:bordercolor=black:x=(w-text_w)/2:y=h*0.70")
+    """One shot: video scaled to 720x1280 at 30 fps, our voice line under it, caption burned in (one drawtext per line,
+    since a newline in one drawtext shows as a box)."""
+    rows = textwrap.wrap(line, 24)
+    draws = []
+    for n, row in enumerate(rows):
+        caption = OUT / f"{out.stem}_{n}.txt"
+        caption.write_text(row)
+        draws.append(f"drawtext=fontfile={FONT}:textfile={caption}:fontcolor=white:fontsize=46:borderw=5:"
+                     f"bordercolor=black:x=(w-text_w)/2:y=h*0.70+{n * 62}")
     ff("-i", clip, "-i", wav, "-filter_complex",
-       f"[0:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,fps=30,setsar=1,{draw}[v];"
+       f"[0:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,fps=30,setsar=1,{','.join(draws)}[v];"
        f"[1:a]aresample=48000,apad[a]",
        "-map", "[v]", "-map", "[a]", "-t", f"{length:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", out)

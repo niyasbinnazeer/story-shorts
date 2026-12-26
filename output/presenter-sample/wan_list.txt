@@ -1,5 +1,0 @@
-file '/home/runner/work/story-shorts/story-shorts/output/presenter-sample/wan_s1.mp4'
-file '/home/runner/work/story-shorts/story-shorts/output/presenter-sample/wan_s2.mp4'
-file '/home/runner/work/story-shorts/story-shorts/output/presenter-sample/wan_s3.mp4'
-file '/home/runner/work/story-shorts/story-shorts/output/presenter-sample/wan_s4.mp4'
-file '/home/runner/work/story-shorts/story-shorts/output/presenter-sample/wan_s5.mp4'
