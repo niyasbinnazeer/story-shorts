@@ -13,36 +13,37 @@
       "id": "s1",
       "kind": "talk",
       "frame": "Vertical phone video frame, medium close-up. She sits at a bright home desk with a laptop and a small plant, soft morning window light from the left, slightly messy real apartment background. She holds the closed black earbuds case from the reference photo up beside her face in her right hand, showing it to the camera, mid-sentence with a relaxed smile.",
-      "motion": "She talks to the camera, turning the earbuds case slightly in her hand to show it, natural small head movements and blinks.",
+      "motion": "She talks to the camera, holding the earbuds case still beside her face, natural small head movements and blinks, calm relaxed mouth movement.",
       "line": "These are boAt's Airdopes 141, and boAt says they last forty-two hours."
     },
     {
       "id": "s2",
-      "kind": "action",
-      "frame": "Vertical phone video frame, close-up from slightly above of a young Indian woman's two hands (warm brown skin, olive-green shirt cuffs) at a wooden desk, holding the closed black earbuds case from the reference photo, laptop keyboard softly blurred behind, morning window light. Only the hands and the case are in frame, no face.",
-      "motion": "Her thumb flips the black case lid open; the inside of the case is matte black plastic and holds two matte black earbuds (no white parts anywhere). She pinches one black earbud and lifts it out. Steady handheld close-up, realistic hand movement.",
-      "line": "Six hours in the buds, thirty-six more from the case.",
-      "product_only": true
+      "kind": "insert",
+      "image": 0,
+      "card": "6 h + 36 h playback",
+      "line": "Six hours in the buds, thirty-six more from the case."
     },
     {
       "id": "s3",
       "kind": "action",
-      "frame": "Vertical phone video frame, medium close-up of her at the desk, three-quarter view, holding one black earbud from the reference photo between thumb and finger near her right ear, the open case on the desk in front of her.",
-      "motion": "She slips the earbud into her right ear, presses it gently into place, smiles and nods a little to the music, the camera holds still.",
+      "base": "s1",
+      "frame": "The same moment a few seconds later, same camera, same framing: she has put the case down out of view and holds one small black earbud between thumb and finger next to her right ear, about to put it in, relaxed smile.",
+      "motion": "She slips the small earbud into her right ear and presses it gently into place, then smiles and nods slightly. Slow, natural movement, camera still.",
       "line": "Five minutes of charging gives about seventy-five minutes of music."
     },
     {
       "id": "s4",
-      "kind": "action",
-      "frame": "Vertical phone video frame, early morning in a green Indian city park with a walking track, she wears a grey t-shirt and black track pants, the black earbuds from the reference photo visible in both ears, warm low sunlight, light sweat on her forehead, medium shot.",
-      "motion": "She jogs toward the camera along the track and past it, breathing naturally, camera tracks backward smoothly at her pace.",
+      "kind": "insert",
+      "image": 1,
+      "card": "IPX4 sweat resistant",
       "line": "They're IPX4 rated, so a sweaty run is fine."
     },
     {
       "id": "s5",
       "kind": "talk",
-      "frame": "Vertical phone video frame, medium close-up, back at the same bright home desk, olive overshirt over a white t-shirt, she wears the small black earbuds from the reference photo in both ears at true real-life size (only the small stems show below the ear), the open case on the desk, no phone in her hands, she looks into the camera with a relaxed smile.",
-      "motion": "She talks to the camera, points down toward the bottom of the frame on the word description, natural head movement.",
+      "base": "s1",
+      "frame": "The same room, same camera and framing, a few seconds later: her hands are resting on the desk, nothing in her hands, small black earbuds in both ears (only the small stems show), relaxed smile, looking into the camera.",
+      "motion": "She talks to the camera with a relaxed smile, small natural nods, calm relaxed mouth movement, hands resting on the desk.",
       "line": "Today's price and the link are in the description. Would you buy these?"
     }
   ]

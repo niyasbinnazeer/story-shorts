@@ -46,18 +46,25 @@ def fetch(url):
     return urllib.request.urlopen(request, timeout=60).read()
 
 
-def product_photo():
-    path = OUT / "product.jpg"
-    if path.exists():
-        return path.read_bytes()
+def product_photos():
+    """The brand's own black product photos, unaltered: [0] is the main one, used for the frames and the inserts."""
+    paths = sorted(OUT.glob("product*.png")) + ([OUT / "product.jpg"] if (OUT / "product.jpg").exists() else [])
+    if len(paths) >= 3:
+        return [p.read_bytes() for p in paths]
     data = json.loads(fetch(PLAN["product"]["shopify_json"]))["product"]
     images = [i["src"] for i in data["images"]]
-    print("Brand images:", len(images), images[:4], flush=True)
-    black = [i for i in images if "black" in i.lower()]
-    raw = fetch((black or images)[0])
-    print("Product photo:", (black or images)[0], flush=True)
-    path.write_bytes(raw)
-    return raw
+    black = [i for i in images if "black" in i.lower()] or images
+    print("Brand images:", len(images), "black:", black[:6], flush=True)
+    out = []
+    for n, url in enumerate(black[:3]):
+        raw = fetch(url)
+        (OUT / f"product{n}.png").write_bytes(raw)
+        out.append(raw)
+    return out
+
+
+def product_photo():
+    return product_photos()[0]
 
 
 def gen_image(prompt, refs, out):
@@ -88,14 +95,23 @@ def frames():
     face_path = OUT / "face.png"
     face = face_path.read_bytes() if face_path.exists() else b""
     def prompt(s):
-        if s.get("product_only"):
-            return ("The picture is the product: keep its exact shape, colour, finish and small logo, at a believable "
-                    f"real-life size. New photo: {s['frame']} {REAL}")
+        if s.get("base"):
+            return ("Picture 1 is a frame from the same video: keep exactly the same woman (face, skin, hair), the same "
+                    "clothes, the same room, desk, window light and camera style. Picture 2 is the product: keep its "
+                    "exact shape, colour and finish, at true real-life size. "
+                    f"New frame: {s['frame']} {REAL}")
         return ("Picture 1 is the presenter: keep exactly her face, skin tone, hair and look. Picture 2 is the product: "
                 "keep its exact shape, colour, finish and small logo, at a believable real-life size in her hand or ears. "
                 f"New photo: {s['frame']} {REAL}")
-    shots = [{"id": s["id"], "prompt": prompt(s), "product_only": bool(s.get("product_only"))}
-             for s in PLAN["shots"] if not (OUT / f"{s['id']}.png").exists()]
+    order = sorted((s for s in PLAN["shots"] if s["kind"] != "insert"), key=lambda s: bool(s.get("base")))
+    shots = []
+    for s in order:
+        if (OUT / f"{s['id']}.png").exists():
+            continue
+        base = OUT / f"{s['base']}.png" if s.get("base") else None
+        if base is not None and not base.exists():
+            raise SystemExit(f"{s['id']} needs {s['base']}.png first")
+        shots.append({"id": s["id"], "prompt": prompt(s), "base_image": base.read_bytes() if base else b""})
     if not shots and face:
         return
     with modal.enable_output(), app.run():
@@ -153,6 +169,24 @@ def veo_shot(shot, picture, model):
     request = urllib.request.Request(uri, headers={"x-goog-api-key": key()})
     path.write_bytes(urllib.request.urlopen(request, timeout=300).read())
     print("Veo shot saved", path.name, flush=True)
+    return path
+
+
+def insert_clip(shot, voice_seconds):
+    """A close-up from the brand's own photo, unaltered: the photo slowly grows on a soft background, with a fact card."""
+    path = OUT / f"{shot['id']}_insert.mp4"
+    if path.exists():
+        return path
+    photo = OUT / f"product{shot['image']}.png"
+    length = voice_seconds + 0.6
+    card = OUT / f"{shot['id']}_card.txt"
+    card.write_text(shot["card"])
+    ff("-loop", "1", "-i", photo, "-f", "lavfi", "-i", f"color=c=0xEEEAE3:s=720x1280:d={length:.2f}:r=30",
+       "-filter_complex",
+       f"[0:v]format=rgba,scale=w='trunc((620+60*t/{length:.2f})/2)*2':h=-2:eval=frame[p];"
+       f"[1:v][p]overlay=x=(W-w)/2:y=330-(h-620)/2:shortest=1,"
+       f"drawtext=fontfile={FONT}:textfile={card}:fontcolor=0x1E1E1E:fontsize=50:x=(w-text_w)/2:y=170,format=yuv420p[v]",
+       "-map", "[v]", "-t", f"{length:.2f}", "-r", "30", "-c:v", "libx264", "-crf", "18", path)
     return path
 
 
@@ -225,7 +259,10 @@ def video():
     from dealcircuit_presenter.presenter_modal import app, animate, talk
     frames()  # any first frame that is missing
     lines = voice_lines()
-    pictures = {s["id"]: (OUT / f"{s['id']}.png").read_bytes() for s in PLAN["shots"]}
+    pictures = {s["id"]: (OUT / f"{s['id']}.png").read_bytes() for s in PLAN["shots"] if s["kind"] != "insert"}
+    for s in PLAN["shots"]:
+        if s["kind"] == "insert":
+            insert_clip(s, lines[s["id"]][1])
     talks = [{"id": s["id"], "picture": pictures[s["id"]], "voice": lines[s["id"]][0].read_bytes(),
               "seconds": lines[s["id"]][1], "prompt": s["motion"]}
              for s in PLAN["shots"] if s["kind"] == "talk" and not (OUT / f"{s['id']}_talk.mp4").exists()]
@@ -256,8 +293,9 @@ def video():
     print(f"GPU and Veo work took {time.time() - start:.0f} s", flush=True)
 
     shared = {s["id"]: OUT / f"{s['id']}_talk.mp4" for s in PLAN["shots"] if s["kind"] == "talk"}
+    shared.update({s["id"]: OUT / f"{s['id']}_insert.mp4" for s in PLAN["shots"] if s["kind"] == "insert"})
     shared = {k: v for k, v in shared.items() if v.exists()}
-    for name, suffix in (("wan", "wan"), ("veo", "veo")):
+    for name, suffix in (("wan", "wan"),) + ((("veo", "veo"),) if veo else ()):
         clips = dict(shared)
         clips.update({s["id"]: OUT / f"{s['id']}_{suffix}.mp4" for s in PLAN["shots"]
                       if s["kind"] == "action" and (OUT / f"{s['id']}_{suffix}.mp4").exists()})
@@ -267,7 +305,7 @@ def video():
             print(f"{name} version not made: {error}", flush=True)
             continue
         label = "free Wan 2.2 on Modal" if name == "wan" else "Veo 3.1 Lite (paid)"
-        telegram(final, f"SAMPLE v2 (captions fixed), not on YouTube. DealCircuit presenter test: {PLAN['product']['name']}. "
+        telegram(final, f"SAMPLE v3 (one scene, real product photos), not on YouTube. DealCircuit presenter test: {PLAN['product']['name']}. "
                         f"Shots of her using the product: {label}. Talking shots: InfiniteTalk on Modal.")
 
 
