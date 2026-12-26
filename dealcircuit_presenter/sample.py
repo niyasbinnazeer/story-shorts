@@ -87,10 +87,17 @@ def frames():
     product = product_photo()
     face_path = OUT / "face.png"
     face = face_path.read_bytes() if face_path.exists() else b""
-    shots = [{"id": s["id"], "prompt": (
-        "Picture 1 is the presenter: keep exactly her face, skin tone, hair and look. Picture 2 is the product: keep "
-        "its exact shape, colour, finish and small logo, at a believable real-life size in her hand or ears. "
-        f"New photo: {s['frame']} {REAL}")} for s in PLAN["shots"] if not (OUT / f"{s['id']}.png").exists()]
+    def prompt(s):
+        if s.get("product_only"):
+            return ("The picture is the product: keep its exact shape, colour, finish and small logo, at a believable "
+                    f"real-life size. New photo: {s['frame']} {REAL}")
+        return ("Picture 1 is the presenter: keep exactly her face, skin tone, hair and look. Picture 2 is the product: "
+                "keep its exact shape, colour, finish and small logo, at a believable real-life size in her hand or ears. "
+                f"New photo: {s['frame']} {REAL}")
+    shots = [{"id": s["id"], "prompt": prompt(s), "product_only": bool(s.get("product_only"))}
+             for s in PLAN["shots"] if not (OUT / f"{s['id']}.png").exists()]
+    if not shots and face:
+        return
     with modal.enable_output(), app.run():
         made = pictures.remote(f"{PLAN['presenter']} She sits at a bright home desk, looking into the camera with a "
                                f"relaxed smile, chest-up framing. {REAL}", face, product, shots)
@@ -212,6 +219,7 @@ def telegram(path, caption):
 def video():
     import modal
     from dealcircuit_presenter.presenter_modal import app, animate, talk
+    frames()  # any first frame that is missing
     lines = voice_lines()
     pictures = {s["id"]: (OUT / f"{s['id']}.png").read_bytes() for s in PLAN["shots"]}
     talks = [{"id": s["id"], "picture": pictures[s["id"]], "voice": lines[s["id"]][0].read_bytes(),
