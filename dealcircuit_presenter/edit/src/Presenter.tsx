@@ -75,7 +75,7 @@ const Footage: React.FC<{ src: string; dur: number }> = ({ src, dur }) => {
         <OffthreadVideo src={staticFile(src)} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
       </AbsoluteFill>
       {/* scrim so captions read on any background */}
-      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.35) 0%, transparent 14%, transparent 58%, rgba(0,0,0,0.7) 100%)" }} />
+      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.35) 0%, transparent 14%, transparent 52%, rgba(0,0,0,0.82) 100%)" }} />
     </AbsoluteFill>
   );
 };
@@ -183,7 +183,7 @@ const Caption: React.FC<{ text: string; voiceFrames: number; insert: boolean }> 
         const current = on && (i === words.length - 1 || f < at[i + 1]);
         return (
           <span key={i} style={{ display: "inline-block", marginRight: 15, color: current ? AMBER : INK,
-            opacity: on ? 1 : 0.32, translate: `0px ${interpolate(f, [at[i], at[i] + 5], [10, 0], clamp)}px` }}>{w}</span>
+            opacity: on ? 1 : 0.55, translate: `0px ${interpolate(f, [at[i], at[i] + 5], [10, 0], clamp)}px` }}>{w}</span>
         );
       })}
     </div>
