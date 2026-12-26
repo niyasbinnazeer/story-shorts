@@ -30,6 +30,15 @@ jobs:
           from pipeline.presenter.make import _voice
           L=['If you need earbuds for long calls, check out these boAt Airdopes 141 right here.','Enjoy forty two hours of playtime.','Five minutes gives over an hour.',\"It's 999 rupees on Amazon right now.\",\"Today's price and the link are in the description. Would you buy this?\"]
           print(_voice(L, Path('voice_out')))
+          import base64, json, os, urllib.request
+          for i in range(5):
+              b = base64.b64encode(open(f'voice_out/line{i}.wav','rb').read()).decode()
+              body = {'contents': [{'parts': [{'inline_data': {'mime_type': 'audio/wav', 'data': b}}, {'text': 'Transcribe this audio exactly. Reply with the words only.'}]}]}
+              r = urllib.request.Request('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent', data=json.dumps(body).encode(), headers={'x-goog-api-key': os.environ['GEMINI_API_KEY'], 'Content-Type': 'application/json'})
+              try:
+                  print('LINE', i, ':', json.load(urllib.request.urlopen(r, timeout=60))['candidates'][0]['content']['parts'][0]['text'].strip())
+              except Exception as e:
+                  print('LINE', i, 'transcribe failed', e)
           "
       - run: |
           git clone -q --depth 1 -b dealcircuit-presenter-sample "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" /tmp/ss
