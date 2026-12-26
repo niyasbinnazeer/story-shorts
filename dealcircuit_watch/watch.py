@@ -178,6 +178,7 @@ def main():
         try:
             results[vid] = watch(video, args.model, key)
             print(f"[{n}/{len(videos)}] {vid} score {results[vid].get('score_out_of_10')}")
+            print("RESULT " + json.dumps({"video_id": vid, **results[vid]}, ensure_ascii=False))  # full notes in the log too
         except QuotaUsedUp as error:
             print(f"Stopped at {vid}: Gemini's limit for today is used up ({error}). Run again tomorrow with the rest.")
             break
