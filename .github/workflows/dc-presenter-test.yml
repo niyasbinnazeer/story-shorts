@@ -1,6 +1,6 @@
 name: DealCircuit presenter test (uses this repo's Modal keys)
 
-# One test of the DealCircuit presenter job, run from here because this repo already holds the Modal keys and the
+# One test of the DealCircuit presenter job, run from here because this repo already holds the Modal keys and the (run 2)
 # review chat. It checks out DealCircuit's public code (branch feat/presenter-video) and sends the video to Telegram
 # with --no-upload: nothing is posted to YouTube.
 on:
