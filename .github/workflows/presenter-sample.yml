@@ -46,3 +46,37 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "Presenter sample output ($STEP) [skip ci]"
           git pull --rebase && git push
+      - uses: actions/setup-node@v4
+        if: env.STEP == 'edit'
+        with:
+          node-version: "22"
+      - name: Edit the sample with Remotion (no GPU)
+        if: env.STEP == 'edit'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          cd dealcircuit_presenter/edit
+          npm ci --no-audit --no-fund
+          O=../../output/presenter-sample
+          cp $O/s1_talk.mp4 $O/s3_wan.mp4 $O/s5_talk.mp4 $O/s1.wav $O/s2.wav $O/s3.wav $O/s4.wav $O/s5.wav $O/product0.png public/
+          cp ../../music_tracks/Immersed.mp3 public/
+          npx remotion render src/index.ts Presenter $O/v5.mp4 --codec h264 --crf 18
+          ffmpeg -v error -y -i $O/v5.mp4 -vf "fps=2,scale=180:-1,tile=8x6" -frames:v 1 $O/v5_sheet.jpg
+          git -C ../.. config user.name "github-actions"
+          git -C ../.. config user.email "github-actions@users.noreply.github.com"
+          cd ../.. && git add -f output/presenter-sample/v5.mp4 output/presenter-sample/v5_sheet.jpg && git commit -m "Presenter sample v5 edit [skip ci]" && git pull --rebase && git push
+      - name: Send a finished sample to Telegram
+        if: env.STEP == 'send'
+        env:
+          FILE: ${{ 'output/presenter-sample/v5.mp4' }}
+        run: |
+          python - <<'PY'
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, ".")
+          from web import post_form
+          token, chat = os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_REVIEW_CHAT_ID"]
+          caption = Path("dealcircuit_presenter/SEND_CAPTION").read_text().strip() if Path("dealcircuit_presenter/SEND_CAPTION").exists() else "SAMPLE"
+          post_form(f"https://api.telegram.org/bot{token}/sendVideo", {"chat_id": chat, "caption": caption[:1000]},
+                    {"video": Path(os.environ["FILE"])}, timeout=600)
+          print("sent", os.environ["FILE"])
+          PY
