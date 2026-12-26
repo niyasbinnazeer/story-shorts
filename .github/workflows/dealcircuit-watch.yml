@@ -1,0 +1,46 @@
+name: Watch DealCircuit videos with Gemini
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Video IDs to watch, comma-separated (empty = all in dealcircuit_watch/videos.csv)"
+        required: false
+        default: ""
+      limit:
+        description: "Watch only the first N (0 = no limit)"
+        required: false
+        default: "0"
+      model:
+        description: "Gemini model"
+        required: false
+        default: "gemini-3.1-flash-lite"
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      WATCH_MODEL: ${{ inputs.model }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Watch videos
+        env:
+          ONLY: ${{ inputs.only }}
+          LIMIT: ${{ inputs.limit }}
+        run: python dealcircuit_watch/watch.py --only "$ONLY" --limit "$LIMIT"
+      - name: Save results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dealcircuit-watch-results
+          path: dealcircuit_watch/results/
+          retention-days: 14
+          if-no-files-found: warn
