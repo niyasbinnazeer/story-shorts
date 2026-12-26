@@ -42,6 +42,13 @@ def _run_wgp(settings: dict, out: str, min_seconds: float, kinds=("mp4",)) -> by
     flags = f"{FLAGS} --output-dir {out}"
     if subprocess.run(f"python wgp.py --process {path} --dry-run {flags}", shell=True, cwd="/root/Wan2GP").returncode:
         raise RuntimeError("WanGP refused the settings")
+    # The dry run writes WanGP's config. Its automatic INT8 kernel choice picks a library that needs CUDA 13 on the
+    # L40S (it failed on Dec 26), so use plain PyTorch for INT8 layers instead.
+    config = "/root/Wan2GP/wgp_config.json"
+    if os.path.exists(config):
+        values = json.load(open(config))
+        values["int8_kernels"] = "disabled"
+        json.dump(values, open(config, "w"), indent=1)
     job = subprocess.Popen(f"exec python wgp.py --process {path} {flags}", shell=True, cwd="/root/Wan2GP")
 
     def length(p):
