@@ -1,0 +1,17 @@
+name: Indian voice sample (one-off)
+on:
+  push:
+    branches: [claude/indian-voice-sample]
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install edge-tts==7.4.2
+      - run: python voice_sample/make_voice.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
